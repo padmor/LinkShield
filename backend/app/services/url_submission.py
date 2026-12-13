@@ -50,8 +50,10 @@ def normalize_submitted_url(raw_url: str) -> dict[str, str | int | None]:
 
     hostname = hostname.rstrip(".").lower()
 
-    # Block local hostnames and common local-only suffixes.
-    if hostname == "localhost" or hostname.endswith((".localhost", ".local", ".内部")):
+    # Block local hostnames and common local-only suffixes before any DNS query.
+    if hostname == "localhost" or hostname.endswith(
+        (".localhost", ".local", ".internal")
+    ):
         raise HTTPException(
             status_code=422, detail="Local network hostnames are not allowed."
         )
