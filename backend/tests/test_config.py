@@ -1,4 +1,4 @@
-"""Unit tests for safe PostgreSQL configuration handling."""
+"""Unit tests for secret-safe PostgreSQL configuration handling."""
 
 import pytest
 
@@ -7,14 +7,14 @@ from app.config import get_database_url, get_settings
 
 @pytest.fixture(autouse=True)
 def clear_settings_cache():
-    """Ensure each test reads only its own environment configuration."""
+    """Prevent cached settings from leaking between independent tests."""
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
 
 
 def test_missing_database_url_fails_without_exposing_a_secret(monkeypatch):
-    """Require explicit database configuration before connecting."""
+    """Require explicit database configuration before attempting a connection."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
 
     with pytest.raises(RuntimeError, match="DATABASE_URL is not configured"):
@@ -22,7 +22,7 @@ def test_missing_database_url_fails_without_exposing_a_secret(monkeypatch):
 
 
 def test_postgres_scheme_is_normalized_for_psycopg(monkeypatch):
-    """Convert a provider's postgres:// URL to the selected SQLAlchemy driver."""
+    """Convert the legacy postgres:// scheme to the installed psycopg driver."""
     monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@host/db?sslmode=require")
 
     assert get_database_url() == (
@@ -38,7 +38,7 @@ def test_postgresql_scheme_is_normalized_for_psycopg(monkeypatch):
 
 
 def test_existing_psycopg_scheme_is_preserved(monkeypatch):
-    """Avoid modifying an already driver-qualified connection URL."""
+    """Leave a URL unchanged when it already names the psycopg driver."""
     url = "postgresql+psycopg://user:pass@host/db"
     monkeypatch.setenv("DATABASE_URL", url)
 

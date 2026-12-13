@@ -1,1 +1,1 @@
-"""LinkShield backend application package."""
+"""Make the backend application directory importable as the app package."""

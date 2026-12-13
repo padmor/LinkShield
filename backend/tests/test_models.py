@@ -1,4 +1,4 @@
-"""Unit tests for the scan-record schema and privacy boundaries."""
+"""Unit tests for the scan-record schema and its privacy boundaries."""
 
 from app.models import ScanRecord
 
@@ -18,7 +18,7 @@ def test_scan_record_has_only_expected_metadata_columns():
 
 
 def test_scan_record_has_validation_constraints():
-    """Keep scan types, states, and scores within the agreed domain."""
+    """Keep scan types, states, and risk scores within the agreed domain."""
     constraint_names = {
         constraint.name for constraint in ScanRecord.__table__.constraints
     }
