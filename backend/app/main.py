@@ -1,13 +1,14 @@
 """FastAPI application entry point and basic health endpoints.
 
-Feature-specific API routes will be added in their own modules as the
-approved LinkShield scanner modules are implemented.
+Feature-specific API routes are registered here while their implementation
+remains separated into small, independently testable modules.
 """
 
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
 from app.database import get_engine
+from app.routers.url_scans import router as url_scans_router
 
 # Define API metadata shown in the interactive OpenAPI documentation.
 app = FastAPI(
@@ -15,6 +16,9 @@ app = FastAPI(
     description="Public website and password-handling security scanner API.",
     version="0.1.0",
 )
+
+# Register the public URL submission endpoint.
+app.include_router(url_scans_router)
 
 
 @app.get("/health", tags=["health"])

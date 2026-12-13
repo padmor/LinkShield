@@ -34,5 +34,8 @@ uvicorn app.main:app --app-dir backend --reload
 
 - `GET /health` checks that the API process is running.
 - `GET /health/database` executes `SELECT 1` using the configured `DATABASE_URL`.
+- `POST /api/v1/scan/url` accepts a URL, validates its scheme and hostname, and returns a normalized target with HTTP 202.
+
+The URL submission stage does not visit the submitted website, resolve DNS, follow redirects, or declare a URL safe. Those protections must be implemented before any server-side website fetching is added.
 
 A successful API startup does not prove that Neon is connected. The database health endpoint must return `{"status":"ok","database":"connected"}` to verify the runtime connection. The endpoint never returns connection details.
