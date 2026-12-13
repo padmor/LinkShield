@@ -1,1 +1,0 @@
-"""LinkShield backend application package."""
