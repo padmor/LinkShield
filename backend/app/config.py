@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
 
 @lru_cache
- def get_settings() -> Settings:
+def get_settings() -> Settings:
     """Cache settings so configuration is loaded consistently."""
     return Settings()
 
