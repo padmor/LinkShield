@@ -13,9 +13,13 @@ def clear_settings_cache():
     get_settings.cache_clear()
 
 
-def test_missing_database_url_fails_without_exposing_a_secret(monkeypatch):
-    """Require explicit database configuration before attempting a connection."""
+def test_missing_database_url_fails_without_exposing_a_secret(monkeypatch, tmp_path):
+    """Require explicit configuration without reading the developer's local .env file."""
+    # Remove any inherited environment value for this test.
     monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    # Run from an empty temporary directory so the real project .env is not loaded.
+    monkeypatch.chdir(tmp_path)
 
     with pytest.raises(RuntimeError, match="DATABASE_URL is not configured"):
         get_database_url()
