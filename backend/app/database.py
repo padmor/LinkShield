@@ -10,13 +10,13 @@ from app.config import get_database_url
 
 
 @lru_cache
- def get_engine():
+def get_engine():
     """Create one pooled engine; credentials are never printed."""
     return create_engine(get_database_url(), pool_pre_ping=True)
 
 
 @lru_cache
- def get_session_factory():
+def get_session_factory():
     """Reuse a session factory for request-scoped database sessions."""
     return sessionmaker(bind=get_engine(), autoflush=False, autocommit=False)
 
