@@ -1,0 +1,38 @@
+# LinkShield API foundation
+
+## Requirements
+
+- Python 3.14.7 (or a compatible supported Python release)
+- PostgreSQL; the hosted database is Neon
+
+## Local setup
+
+From the repository root:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
+Copy-Item .env.example .env
+```
+
+Set `DATABASE_URL` in `.env` to the Neon connection string. Use Neon's pooled connection string where appropriate and retain `sslmode=require`. Keep `.env` private; it is excluded by `.gitignore`.
+
+## Database schema
+
+The `scan_records` table already exists in the LinkShield Neon production database. The reference migration is in `backend/migrations/0001_create_scan_records.sql`; do not rerun it unless the database schema needs to be recreated.
+
+The table stores scan metadata and JSON findings only. Never store actual passwords, credentials, API keys, or raw secrets.
+
+## Run the API
+
+From the repository root:
+
+```powershell
+uvicorn app.main:app --app-dir backend --reload
+```
+
+- `GET /health` checks that the API process is running.
+- `GET /health/database` executes `SELECT 1` using the configured `DATABASE_URL`.
+
+A successful API startup does not prove that Neon is connected. The database health endpoint must return `{"status":"ok","database":"connected"}` to verify the runtime connection. The endpoint never returns connection details.
