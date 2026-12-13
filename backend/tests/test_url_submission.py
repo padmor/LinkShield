@@ -30,6 +30,7 @@ def test_normalizes_valid_urls(submitted: str, expected: str) -> None:
         "javascript:alert(1)",
         "http://localhost",
         "http://service.local",
+        "http://service.internal",
         "http://127.0.0.1",
         "http://10.0.0.5",
         "http://192.168.1.10",
