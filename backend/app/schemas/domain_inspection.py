@@ -1,13 +1,13 @@
 """Response models for DNS-based domain inspection."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DNSRecordResult(BaseModel):
     """Represent one DNS record lookup and its outcome."""
 
     status: str
-    values: list[str] = []
+    values: list[str] = Field(default_factory=list)
     ttl_seconds: int | None = None
 
 
@@ -25,5 +25,5 @@ class DomainInspectionResponse(BaseModel):
 
     domain: str
     records: dict[str, DNSRecordResult]
-    ip_assessment: list[IPAssessment]
+    ip_assessment: list[IPAssessment] = Field(default_factory=list)
     message: str = "Domain DNS inspection completed. Findings are informational."
