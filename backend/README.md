@@ -35,6 +35,9 @@ uvicorn app.main:app --app-dir backend --reload
 - `GET /health` checks that the API process is running.
 - `GET /health/database` executes `SELECT 1` using the configured `DATABASE_URL`.
 - `POST /api/v1/scan/url` accepts a URL, validates its scheme and hostname, and returns a normalized target with HTTP 202.
+- `POST /api/v1/scan/domain` accepts a URL and inspects its hostname's A, AAAA, MX, NS, TXT, CAA, and SOA DNS records.
+
+Domain inspection reports DNS lookup outcomes, record values, TTLs, and whether returned A/AAAA addresses are globally routable. DNS queries have bounded timeouts and are performed concurrently. This endpoint does not fetch the website, connect to returned IP addresses, follow redirects, or decide whether a domain is malicious.
 
 The URL submission stage does not visit the submitted website, resolve DNS, follow redirects, or declare a URL safe. Those protections must be implemented before any server-side website fetching is added.
 
