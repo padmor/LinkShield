@@ -220,7 +220,17 @@ def detect_phishing(url: str) -> dict[str, object]:
     if findings:
         status = "suspicious"
         risk_level = {1: "low", 2: "medium", 3: "high"}[highest_severity]
-    elif domain_result is None and tls_result is None:
+    elif (
+        domain_result is None
+        or tls_result is None
+        or not any(
+            isinstance(domain_result.get("records", {}).get(record_type), dict)
+            and domain_result["records"][record_type].get("status") == "found"
+            for record_type in ("A", "AAAA")
+        )
+        or tls_result.get("connection", {}).get("status") not in {"connected", "error"}
+    ):
+        # Missing DNS or TLS evidence must not be presented as a clean result.
         status = "inconclusive"
         risk_level = "unknown"
     else:
