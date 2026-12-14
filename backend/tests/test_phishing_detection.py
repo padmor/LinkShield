@@ -1,0 +1,169 @@
+"""Focused tests for explainable phishing-indicator detection.
+
+All DNS and TLS operations are mocked so tests never make outbound requests.
+"""
+
+import pytest
+from fastapi import HTTPException
+
+from app.services import phishing_detection as service
+
+
+def _domain_result(address: str = "93.184.216.34") -> dict[str, object]:
+    """Return the minimum successful DNS evidence expected by the service."""
+    return {
+        "records": {
+            "A": {"status": "found", "values": [address], "ttl_seconds": 300},
+            "AAAA": {"status": "no_records", "values": [], "ttl_seconds": None},
+        },
+        "ip_assessment": [
+            {
+                "address": address,
+                "version": 4,
+                "is_global": address == "93.184.216.34",
+                "classification": (
+                    "globally_routable" if address == "93.184.216.34" else "non_public"
+                ),
+            }
+        ],
+    }
+
+
+def _tls_result(
+    connection_status: str = "connected",
+    certificate_status: str = "valid",
+) -> dict[str, object]:
+    """Return a predictable TLS inspection result."""
+    return {
+        "connection": {"status": connection_status},
+        "certificate": {"status": certificate_status},
+    }
+
+
+def test_detect_phishing_returns_no_obvious_threat_when_checks_succeed(monkeypatch):
+    """A clean heuristic result requires usable DNS and TLS evidence."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("HTTPS://Example.COM:443/")
+
+    assert result["status"] == "no_obvious_threat"
+    assert result["risk_level"] == "low"
+    assert result["url"] == "https://example.com/"
+    assert result["findings"] == []
+
+
+def test_detect_phishing_flags_ip_hostname_and_sensitive_path(monkeypatch):
+    """Explain an IP-literal hostname and credential-related URL path."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://93.184.216.34/login")
+
+    assert result["status"] == "suspicious"
+    assert result["risk_level"] == "medium"
+    assert {item["category"] for item in result["findings"]} >= {
+        "hostname",
+        "url_pattern",
+    }
+
+
+def test_detect_phishing_flags_punycode_and_deep_hostname(monkeypatch):
+    """Report hostname characteristics without calling them definitive proof."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing(
+        "https://xn--e1afmkfd.a.b.c.example.com/"
+    )
+
+    categories = {item["category"] for item in result["findings"]}
+    assert result["status"] == "suspicious"
+    assert "hostname" in categories
+    assert "domain_structure" in categories
+
+
+def test_detect_phishing_flags_non_public_dns_answer(monkeypatch):
+    """A non-public DNS answer is reported as high-severity evidence."""
+    monkeypatch.setattr(
+        service,
+        "inspect_domain",
+        lambda domain: _domain_result("10.0.0.8"),
+    )
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "suspicious"
+    assert result["risk_level"] == "high"
+    assert any(item["category"] == "dns" for item in result["findings"])
+
+
+def test_detect_phishing_flags_certificate_verification_failure(monkeypatch):
+    """An invalid TLS certificate is included as medium-severity evidence."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(
+        service,
+        "inspect_https",
+        lambda domain: _tls_result("error", "hostname_mismatch"),
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "suspicious"
+    assert any(
+        item["category"] == "https" and item["evidence"] == "hostname_mismatch"
+        for item in result["findings"]
+    )
+
+
+def test_detect_phishing_is_inconclusive_when_dns_and_tls_evidence_are_missing(
+    monkeypatch,
+):
+    """Unavailable DNS and TLS evidence must not be reported as a clean result."""
+    monkeypatch.setattr(
+        service,
+        "inspect_domain",
+        lambda domain: {
+            "records": {
+                "A": {"status": "no_records", "values": [], "ttl_seconds": None},
+                "AAAA": {"status": "no_records", "values": [], "ttl_seconds": None},
+            },
+            "ip_assessment": [],
+        },
+    )
+    monkeypatch.setattr(
+        service,
+        "inspect_https",
+        lambda domain: {
+            "connection": {"status": "unavailable"},
+            "certificate": None,
+        },
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "inconclusive"
+    assert result["risk_level"] == "unknown"
+
+
+def test_detect_phishing_is_inconclusive_when_inspectors_raise(monkeypatch):
+    """Unexpected inspection failures are handled as missing evidence."""
+    def fail_inspection(domain):
+        raise RuntimeError("simulated inspection failure")
+
+    monkeypatch.setattr(service, "inspect_domain", fail_inspection)
+    monkeypatch.setattr(service, "inspect_https", fail_inspection)
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "inconclusive"
+    assert result["risk_level"] == "unknown"
+
+
+def test_detect_phishing_rejects_private_literal_ip():
+    """Reuse URL validation to block private IP targets before network checks."""
+    with pytest.raises(HTTPException) as error:
+        service.detect_phishing("http://192.168.1.10/")
+
+    assert error.value.status_code == 422
