@@ -11,6 +11,7 @@ from app.database import get_engine
 from app.routers.domain_inspection import router as domain_inspection_router
 from app.routers.https_inspection import router as https_inspection_router
 from app.routers.phishing_detection import router as phishing_detection_router
+from app.routers.security_reporting import router as security_reporting_router
 from app.routers.url_scans import router as url_scans_router
 
 # Define API metadata shown in the interactive OpenAPI documentation.
@@ -20,11 +21,12 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# Register the public URL, domain, HTTPS, and phishing inspection endpoints.
+# Register the public URL, domain, HTTPS, phishing, and reporting endpoints.
 app.include_router(url_scans_router)
 app.include_router(domain_inspection_router)
 app.include_router(https_inspection_router)
 app.include_router(phishing_detection_router)
+app.include_router(security_reporting_router)
 
 
 @app.get("/health", tags=["health"])
