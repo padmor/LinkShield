@@ -19,49 +19,48 @@ _PASSWORD_IDENTIFIER = re.compile(
 
 # Recognize direct assignment statements so simple raw-password aliases can be tracked.
 _VARIABLE_ASSIGNMENT = re.compile(
-    r"^\\s*(?P<name>[A-Za-z_]\\w*)\\s*=\\s*(?P<value>.+?)\\s*;?\\s*$"
+    r"^\s*(?P<name>[A-Za-z_]\w*)\s*=\s*(?P<value>.+?)\s*;?\s*$"
 )
 
 # Fast general-purpose hashes are unsuitable for password storage.
 _FAST_HASH_CALL = re.compile(
-    r"\\b(?:hashlib\\.)?(?:md5|sha1|sha224|sha256|sha384|sha512)\\s*\\(",
+    r"\b(?:hashlib\.)?(?:md5|sha1|sha224|sha256|sha384|sha512)\s*\(",
     re.IGNORECASE,
 )
 
 # Detect explicit empty/null salts in common password KDF calls.
 _KDF_CALL = re.compile(
-    r"\\b(?:pbkdf2_hmac|scrypt)\\s*\\(",
+    r"\b(?:pbkdf2_hmac|scrypt)\s*\(",
     re.IGNORECASE,
 )
 _EMPTY_SALT = re.compile(
-    r"(?:\\bsalt\\s*=\\s*(?:None|b?['\\\"]['\\\"])|"
-    r",\\s*(?:None|b?['\\\"]['\\\"])\\s*,)",
+    r"""(?:\bsalt\s*=\s*(?:None|b?['"]['"])|,\s*(?:None|b?['"]['"])\s*,)""",
     re.IGNORECASE,
 )
 
 # Encryption APIs are reversible and should not be used as password-storage hashes.
 _ENCRYPTION_CALL = re.compile(
-    r"\\b(?:encrypt|encryptor|Fernet)\\s*(?:\\.|\\()",
+    r"\b(?:encrypt|encryptor|Fernet)\s*(?:\.|\()",
     re.IGNORECASE,
 )
 
 # Logging/output sinks that can expose a password when the same line references it.
 _LOGGING_SINK = re.compile(
-    r"\\b(?:print|pprint|logging\\.(?:debug|info|warning|error|exception|critical)|"
-    r"logger\\.(?:debug|info|warning|error|exception|critical)|"
-    r"console\\.(?:log|debug|info|warn|error))\\s*\\(",
+    r"\b(?:print|pprint|logging\.(?:debug|info|warning|error|exception|critical)|"
+    r"logger\.(?:debug|info|warning|error|exception|critical)|"
+    r"console\.(?:log|debug|info|warn|error))\s*\(",
     re.IGNORECASE,
 )
 
 # Literal password assignments are suspicious; the literal is never captured in output.
 _HARDCODED_PASSWORD = re.compile(
-    r"""^\\s*(?:(?:const|let|var)\\s+)?(?:self\\.)?
-    (?:password|passwd|pwd)\\s*[:=]\\s*(['"])(?P<literal>[^'"\\n]+)\\1""",
+    r"""^\s*(?:(?:const|let|var)\s+)?(?:self\.)?
+    (?:password|passwd|pwd)\s*[:=]\s*(['"])(?P<literal>[^'"\n]+)\1""",
     re.IGNORECASE | re.VERBOSE,
 )
 
 # Ignore comment-only lines across common source languages.
-_COMMENT_ONLY_LINE = re.compile(r"^\\s*(?:#|//|--|;|/\\*|\\*|\\*/)")
+_COMMENT_ONLY_LINE = re.compile(r"^\s*(?:#|//|--|;|/\*|\*|\*/)")
 MAX_INSECURE_HANDLING_FINDINGS = 100
 
 
@@ -74,7 +73,7 @@ def _identifiers(expression: str) -> set[str]:
     """Extract normalized identifiers without retaining source text."""
     return {
         token.casefold()
-        for token in re.findall(r"\\b[A-Za-z_]\\w*\\b", expression)
+        for token in re.findall(r"\b[A-Za-z_]\w*\b", expression)
     }
 
 
