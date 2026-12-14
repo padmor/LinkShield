@@ -67,7 +67,7 @@ _SQL_UPDATE = re.compile(
 
 # Identify SQL write statements before parsing their password-column values.
 _SQL_WRITE = re.compile(
-    r"\\b(?:INSERT\\s+INTO|UPDATE)\\b",
+    r"\b(?:INSERT\s+INTO|UPDATE)\b",
     re.IGNORECASE,
 )
 
