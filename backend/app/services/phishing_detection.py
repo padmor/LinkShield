@@ -1,0 +1,240 @@
+"""Detect explainable phishing indicators in a validated public URL.
+
+The service combines local URL heuristics with the existing bounded DNS and
+TLS inspectors. It never downloads page content or follows redirects.
+"""
+
+import ipaddress
+from urllib.parse import urlsplit
+
+from app.services.domain_inspection import inspect_domain
+from app.services.https_inspection import inspect_https
+from app.services.url_submission import normalize_submitted_url
+
+
+# These terms are weak signals when found in a URL path, not proof of phishing.
+_SENSITIVE_PATH_TERMS = (
+    "account",
+    "login",
+    "password",
+    "signin",
+    "verify",
+    "wallet",
+)
+_MAX_REPORTED_FINDINGS = 20
+
+
+def _finding(
+    category: str,
+    severity: str,
+    description: str,
+    evidence: str,
+) -> dict[str, str]:
+    """Build one consistent, user-readable finding."""
+    return {
+        "category": category,
+        "severity": severity,
+        "description": description,
+        "evidence": evidence[:512],
+    }
+
+
+def _inspect_url_patterns(url: str, parsed) -> list[dict[str, str]]:
+    """Identify suspicious URL shapes without requesting the submitted URL."""
+    findings: list[dict[str, str]] = []
+
+    # Long URLs can conceal destinations or carry unusually complex tracking data.
+    if len(url) > 200:
+        findings.append(
+            _finding(
+                "url_pattern",
+                "low",
+                "The submitted URL is unusually long.",
+                f"URL length: {len(url)} characters",
+            )
+        )
+
+    # Encoded control characters can make a URL harder to inspect consistently.
+    lowered_url = url.lower()
+    if any(token in lowered_url for token in ("%0a", "%0d", "%00")):
+        findings.append(
+            _finding(
+                "url_pattern",
+                "medium",
+                "The URL contains encoded control characters.",
+                "Encoded control-character sequence detected in the URL.",
+            )
+        )
+
+    # Sensitive words in a path are common on legitimate sites, so severity is low.
+    path_and_query = f"{parsed.path}?{parsed.query}".lower()
+    matched_terms = [term for term in _SENSITIVE_PATH_TERMS if term in path_and_query]
+    if matched_terms:
+        findings.append(
+            _finding(
+                "url_pattern",
+                "low",
+                "The URL path contains terms often used in account or credential prompts.",
+                ", ".join(matched_terms),
+            )
+        )
+
+    return findings
+
+
+def _inspect_hostname(hostname: str) -> list[dict[str, str]]:
+    """Flag hostname characteristics that can be used to disguise destinations."""
+    findings: list[dict[str, str]] = []
+
+    try:
+        ipaddress.ip_address(hostname)
+    except ValueError:
+        address_literal = False
+    else:
+        address_literal = True
+
+    if address_literal:
+        findings.append(
+            _finding(
+                "hostname",
+                "medium",
+                "The URL uses an IP address instead of a domain name.",
+                hostname,
+            )
+        )
+        return findings
+
+    labels = hostname.split(".")
+    punycode_labels = [label for label in labels if label.startswith("xn--")]
+    if punycode_labels:
+        findings.append(
+            _finding(
+                "hostname",
+                "medium",
+                "The hostname contains internationalized (punycode) labels.",
+                ", ".join(punycode_labels),
+            )
+        )
+
+    # A deep hostname is not inherently malicious, but can obscure the true domain.
+    if len(labels) >= 5:
+        findings.append(
+            _finding(
+                "domain_structure",
+                "low",
+                "The hostname contains many subdomain levels.",
+                hostname,
+            )
+        )
+
+    return findings
+
+
+def _inspect_dns(domain_result: dict[str, object]) -> list[dict[str, str]]:
+    """Turn non-public DNS answers into an explicit warning."""
+    findings: list[dict[str, str]] = []
+    assessments = domain_result.get("ip_assessment", [])
+
+    if isinstance(assessments, list):
+        for assessment in assessments:
+            if isinstance(assessment, dict) and assessment.get("is_global") is False:
+                findings.append(
+                    _finding(
+                        "dns",
+                        "high",
+                        "The domain has a DNS answer that is not globally routable.",
+                        str(assessment.get("address", "Non-public DNS address")),
+                    )
+                )
+
+    return findings
+
+
+def _inspect_tls(tls_result: dict[str, object]) -> list[dict[str, str]]:
+    """Report certificate verification problems without treating HTTP as phishing."""
+    findings: list[dict[str, str]] = []
+    certificate = tls_result.get("certificate")
+
+    if not isinstance(certificate, dict):
+        return findings
+
+    certificate_status = certificate.get("status")
+    if certificate_status in {
+        "expired",
+        "not_yet_valid",
+        "hostname_mismatch",
+        "untrusted",
+    }:
+        findings.append(
+            _finding(
+                "https",
+                "medium",
+                "The HTTPS certificate did not pass verification.",
+                str(certificate_status),
+            )
+        )
+
+    return findings
+
+
+def detect_phishing(url: str) -> dict[str, object]:
+    """Assess URL, DNS, and TLS indicators and return the phishing response shape.
+
+    DNS and TLS failures are treated as unavailable evidence. No webpage is
+    fetched, and the existing TLS inspector pins connections to public IPs.
+    """
+    normalized = normalize_submitted_url(url)
+    normalized_url = str(normalized["normalized_url"])
+    hostname = str(normalized["hostname"])
+    parsed = urlsplit(normalized_url)
+
+    findings = _inspect_url_patterns(normalized_url, parsed)
+    findings.extend(_inspect_hostname(hostname))
+
+    domain_result: dict[str, object] | None = None
+    tls_result: dict[str, object] | None = None
+
+    # Keep the two existing network inspectors isolated: either may fail while
+    # local URL checks and the other inspection can still provide useful evidence.
+    try:
+        domain_result = inspect_domain(hostname)
+        findings.extend(_inspect_dns(domain_result))
+    except Exception:
+        domain_result = None
+
+    try:
+        tls_result = inspect_https(hostname)
+        findings.extend(_inspect_tls(tls_result))
+    except Exception:
+        tls_result = None
+
+    # Keep the response bounded even if a DNS provider returns many findings.
+    findings = findings[:_MAX_REPORTED_FINDINGS]
+
+    severity_order = {"low": 1, "medium": 2, "high": 3}
+    highest_severity = max(
+        (severity_order[item["severity"]] for item in findings),
+        default=0,
+    )
+
+    if findings:
+        status = "suspicious"
+        risk_level = {1: "low", 2: "medium", 3: "high"}[highest_severity]
+    elif domain_result is None and tls_result is None:
+        status = "inconclusive"
+        risk_level = "unknown"
+    else:
+        # A lack of indicators is not a guarantee that a website is safe.
+        status = "no_obvious_threat"
+        risk_level = "low"
+
+    return {
+        "status": status,
+        "risk_level": risk_level,
+        "url": normalized_url,
+        "findings": findings,
+        "message": (
+            "Phishing indicator inspection completed. Automated findings are "
+            "informational and cannot guarantee that a website is safe."
+        ),
+    }
