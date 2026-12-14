@@ -8,8 +8,6 @@ analysis stage. It does not write files or log their contents.
 from dataclasses import dataclass
 from typing import Sequence
 
-from pydantic import ValidationError
-
 from app.schemas.password_audit import (
     MAX_FILES_PER_SUBMISSION,
     PasswordAuditFileMetadata,
@@ -30,7 +28,8 @@ def _decode_source_text(content: bytes, filename: str) -> str:
     if not isinstance(content, bytes):
         raise ValueError(f"{filename}: file content must be bytes.")
 
-    if b"\\x00" in content:
+    # A NUL byte is a strong indicator that the upload is binary, not source text.
+    if b"\x00" in content:
         raise ValueError(f"{filename}: binary files are not accepted.")
 
     try:
@@ -40,7 +39,7 @@ def _decode_source_text(content: bytes, filename: str) -> str:
 
     # Permit normal source-file whitespace while rejecting other control characters.
     if any(
-        (ord(character) < 32 and character not in "\\t\\n\\r\\f")
+        (ord(character) < 32 and character not in "\t\n\r\f")
         or ord(character) == 127
         for character in decoded
     ):
@@ -64,7 +63,7 @@ def validate_password_audit_files(
     validated_files: list[ValidatedPasswordAuditFile] = []
     metadata_items: list[PasswordAuditFileMetadata] = []
 
-    # Validate each actual byte length before allowing its text into analysis.
+    # Validate actual byte lengths and content before passing text to analysis.
     for filename, content in files:
         if not isinstance(content, bytes):
             raise ValueError(f"{filename}: file content must be bytes.")
@@ -83,7 +82,7 @@ def validate_password_audit_files(
             )
         )
 
-    # Reuse the schema's batch validation for duplicate names and batch limits.
+    # Reuse batch validation for duplicate names and submission constraints.
     PasswordAuditSubmissionMetadata(files=metadata_items)
 
     return validated_files
