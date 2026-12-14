@@ -45,7 +45,7 @@ def test_report_endpoint_returns_combined_security_report(monkeypatch) -> None:
     assert report["url"] == "http://example.com/login"
     assert report["status"] == "suspicious"
     assert report["score"] == 85
-    assert report["assessment"] == "few_or_no_indicators"
+    assert report["assessment"] == "low_risk"
     assert report["deducted_points"] == 15
     assert report["severity_counts"] == {"low": 0, "medium": 1, "high": 0}
     assert len(report["findings"]) == 1
