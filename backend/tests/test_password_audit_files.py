@@ -12,19 +12,18 @@ from app.services.password_audit_files import validate_password_audit_files
 
 def test_accepts_valid_utf8_source_files() -> None:
     """Return decoded source text alongside validated file metadata."""
+    source = b"password_hash = hash_password(password)\n"
     result = validate_password_audit_files(
         [
-            ("app.py", b"password_hash = hash_password(password)\\n"),
+            ("app.py", source),
             ("queries.sql", "SELECT * FROM users; -- café".encode("utf-8")),
         ]
     )
 
     assert len(result) == 2
     assert result[0].metadata.filename == "app.py"
-    assert result[0].metadata.file_size_bytes == len(
-        b"password_hash = hash_password(password)\\n"
-    )
-    assert result[0].text_content.endswith("\\n")
+    assert result[0].metadata.file_size_bytes == len(source)
+    assert result[0].text_content.endswith("\n")
     assert "café" in result[1].text_content
 
 
@@ -48,7 +47,7 @@ def test_rejects_file_over_actual_byte_limit() -> None:
 
 @pytest.mark.parametrize(
     "filename",
-    ["notes.txt", "../app.py", "folder/app.py", r"folder\\app.py"],
+    ["notes.txt", "../app.py", "folder/app.py", r"folder\app.py"],
 )
 def test_rejects_unsupported_or_path_like_filenames(filename: str) -> None:
     """Reuse the schema's extension allowlist and safe filename validation."""
@@ -59,10 +58,10 @@ def test_rejects_unsupported_or_path_like_filenames(filename: str) -> None:
 @pytest.mark.parametrize(
     "content",
     [
-        b"\\x00binary\\x00content",
-        b"invalid utf-8: \\xff",
-        b"source\\x01control",
-        b"source\\x7fcontrol",
+        b"\x00binary\x00content",
+        b"invalid utf-8: \xff",
+        b"source\x01control",
+        b"source\x7fcontrol",
     ],
 )
 def test_rejects_binary_or_invalid_text_content(content: bytes) -> None:
