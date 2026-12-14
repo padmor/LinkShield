@@ -55,8 +55,8 @@ def test_upload_rejects_file_over_one_megabyte() -> None:
     assert response.status_code == 413
 
 
-def test_upload_rejects_more_than_ten_files() -> None:
-    """Enforce the submission file-count limit at the API boundary."""
+def test_upload_rejects_more_than_ten_files_during_multipart_parsing() -> None:
+    """Reject the eleventh file in Starlette parsing, before route processing."""
     files = [
         ("files", (f"module_{index}.py", b"pass", "text/plain"))
         for index in range(11)
@@ -64,7 +64,9 @@ def test_upload_rejects_more_than_ten_files() -> None:
 
     response = client.post("/api/v1/scan/password-audit/files", files=files)
 
-    assert response.status_code == 413
+    # Starlette raises HTTP 400 when its max_files parser limit is exceeded.
+    assert response.status_code == 400
+    assert "Too many files" in response.json()["detail"]
 
 
 def test_upload_rejects_empty_file_content() -> None:
@@ -75,3 +77,16 @@ def test_upload_rejects_empty_file_content() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_upload_rejects_unexpected_form_field() -> None:
+    """Allow only the expected multipart file field."""
+    response = client.post(
+        "/api/v1/scan/password-audit/files",
+        files=[
+            ("files", ("app.py", b"pass", "text/plain")),
+            ("extra", (None, "unexpected")),
+        ],
+    )
+
+    assert response.status_code == 400
