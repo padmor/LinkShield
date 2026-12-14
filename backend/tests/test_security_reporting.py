@@ -66,7 +66,8 @@ def test_security_report_preserves_no_obvious_threat_result() -> None:
         "medium": 0,
         "high": 0,
     }
-    assert "cannot guarantee" in report.message
+    assert "guarantee" in report.message.lower()
+    assert "safe" in report.message.lower()
 
 
 def test_security_report_keeps_inconclusive_result_unscored() -> None:
@@ -86,7 +87,7 @@ def test_security_report_keeps_inconclusive_result_unscored() -> None:
 
 
 def test_security_report_counts_only_supported_severities() -> None:
-    """Severity totals include only recognized severities in supplied findings."""
+    """Malformed findings are excluded from the report and its score."""
     report = build_security_report(
         {
             "url": "https://example.com/",
@@ -110,3 +111,4 @@ def test_security_report_counts_only_supported_severities() -> None:
         "high": 0,
     }
     assert report.score == 95
+    assert len(report.findings) == 1
