@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.database import get_engine
 from app.routers.domain_inspection import router as domain_inspection_router
 from app.routers.https_inspection import router as https_inspection_router
+from app.routers.password_audit_reports import router as password_audit_reports_router
 from app.routers.password_audit_uploads import router as password_audit_uploads_router
 from app.routers.phishing_detection import router as phishing_detection_router
 from app.routers.redirect_inspection import router as redirect_inspection_router
@@ -31,6 +32,7 @@ app.include_router(phishing_detection_router)
 app.include_router(security_reporting_router)
 app.include_router(redirect_inspection_router)
 app.include_router(password_audit_uploads_router)
+app.include_router(password_audit_reports_router)
 
 
 @app.get("/health", tags=["health"])
