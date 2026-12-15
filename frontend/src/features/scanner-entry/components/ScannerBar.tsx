@@ -2,10 +2,19 @@
 
 import { useState } from "react";
 
-// Keep the scanner entry controls visible while showing the approved loading view.
+import {
+  ScanStatePanel,
+  type ScanPanelState,
+} from "@/features/scanner-entry/components/ScanStatePanel";
+
+// Keep the scanner entry controls in place while its state changes below them.
 export function ScannerBar() {
   const [checkType, setCheckType] = useState("link");
-  const [isScanning, setIsScanning] = useState(false);
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [panelState, setPanelState] = useState<ScanPanelState | null>(null);
+
+  // A loading preview is shown until the scanner API is connected in a later step.
+  const isScanning = panelState === "loading";
 
   return (
     <div className="w-full">
@@ -13,9 +22,32 @@ export function ScannerBar() {
         aria-label="Choose a security check"
         className="flex min-h-16 w-full flex-col gap-2 rounded-xl border border-slate-300 bg-white p-2 shadow-sm sm:flex-row sm:items-center sm:gap-3"
         onSubmit={(event) => {
-          // Show the approved loading design; real scan requests need API integration.
           event.preventDefault();
-          setIsScanning(true);
+
+          // Give empty and malformed addresses a clear message instead of a browser error.
+          const submittedUrl = websiteUrl.trim();
+          if (!submittedUrl) {
+            setPanelState("empty");
+            return;
+          }
+
+          try {
+            const parsedUrl = new URL(submittedUrl);
+            if (
+              !["http:", "https:"].includes(parsedUrl.protocol) ||
+              !parsedUrl.hostname.includes(".")
+            ) {
+              setPanelState("invalid-url");
+              return;
+            }
+
+            // Keep the normalized address for the eventual real scan response.
+            setWebsiteUrl(parsedUrl.toString());
+            // Display the approved loading design; no scan request is sent yet.
+            setPanelState("loading");
+          } catch {
+            setPanelState("invalid-url");
+          }
         }}
       >
         <label htmlFor="scanner-url" className="sr-only">
@@ -24,12 +56,18 @@ export function ScannerBar() {
         <input
           id="scanner-url"
           name="url"
-          type="url"
+          type="text"
           inputMode="url"
           autoComplete="url"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          value={websiteUrl}
+          onChange={(event) => {
+            setWebsiteUrl(event.target.value);
+            // Clear old feedback as soon as the visitor edits the address.
+            if (panelState !== "loading") setPanelState(null);
+          }}
           placeholder="Enter a URL to scan..."
           className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700"
         />
@@ -60,23 +98,13 @@ export function ScannerBar() {
         </div>
       </form>
 
-      {isScanning && (
-        <section
-          aria-live="polite"
-          aria-busy="true"
-          className="flex min-h-[23rem] flex-col items-center justify-center px-5 py-14 text-center"
-        >
-          <div
-            aria-hidden="true"
-            className="h-24 w-24 animate-spin rounded-full border-[7px] border-slate-300 border-t-slate-900"
+      {panelState && (
+        <div className="mt-4">
+          <ScanStatePanel
+            state={panelState}
+            website={websiteUrl || undefined}
           />
-          <h2 className="mt-7 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-            Scanning Your Link...
-          </h2>
-          <p className="mt-3 text-base text-slate-700 sm:text-xl">
-            Please wait while we analyse the security of this website.
-          </p>
-        </section>
+        </div>
       )}
     </div>
   );
