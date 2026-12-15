@@ -47,8 +47,8 @@ export function ScannerBar() {
           onChange={(event) => setCheckType(event.target.value)}
           className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 sm:w-48 sm:flex-none"
         >
-          <option value="link">Link Security</option>
-          <option value="password">Password Security</option>
+          <option value="link">Link Security Check</option>
+          <option value="password">Plain Password Security Check</option>
         </select>
       </div>
     </form>
