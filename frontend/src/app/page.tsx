@@ -1,7 +1,8 @@
 import { SiteNavigation } from "@/components/SiteNavigation";
+import { ResultPreview } from "@/features/scanner-entry/components/ResultPreview";
 import { ScannerBar } from "@/features/scanner-entry/components/ScannerBar";
 
-// Keep the homepage to one centered entry point and the two check types.
+// Keep the homepage focused on the scanner and its report preview.
 export default function HomePage() {
   return (
     <>
@@ -29,6 +30,8 @@ export default function HomePage() {
           <div className="mt-16 w-full">
             <ScannerBar />
           </div>
+
+          <ResultPreview />
         </section>
 
         <div aria-hidden="true" className="min-h-48 w-full bg-slate-100" />
