@@ -170,7 +170,7 @@ export function ScannerBar() {
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex min-h-12 gap-2">
+          <div className="flex min-h-12 flex-1 gap-2">
             <button
               type="button"
               onClick={pasteFromClipboard}
@@ -199,7 +199,7 @@ export function ScannerBar() {
             <button
               type="submit"
               disabled={isTesting}
-              className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+              className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
             >
               Scan
             </button>
