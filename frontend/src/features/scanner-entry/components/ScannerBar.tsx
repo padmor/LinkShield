@@ -113,7 +113,7 @@ export function ScannerBar() {
     <div className="w-full">
       <form
         aria-label="Choose a security check"
-        className="flex min-h-16 w-full flex-col gap-2 rounded-xl border border-slate-300 bg-white p-2 shadow-sm sm:flex-row sm:items-center sm:gap-3"
+        className="flex w-full flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
 
@@ -146,7 +146,7 @@ export function ScannerBar() {
         <label htmlFor="scanner-url" className="sr-only">
           Website URL
         </label>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="w-full rounded-xl border border-slate-300 bg-white shadow-sm">
           <input
             id="scanner-url"
             name="url"
@@ -165,43 +165,45 @@ export function ScannerBar() {
               setPanelState(null);
             }}
             placeholder="Enter a URL to scan..."
-            className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70"
+            className="min-h-14 w-full rounded-xl bg-transparent px-4 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-70"
           />
-
-          <button
-            type="button"
-            onClick={pasteFromClipboard}
-            disabled={isTesting}
-            aria-label="Paste from clipboard"
-            title="Paste from clipboard"
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-blue-700 text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {/* Clipboard icon keeps the paste action clear without adding a text label. */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-            >
-              <rect x="8" y="4" width="12" height="16" rx="2" />
-              <path d="M16 4.5V3.8A1.8 1.8 0 0 0 14.2 2h-8A2.2 2.2 0 0 0 4 4.2v12A1.8 1.8 0 0 0 5.8 18H8" />
-              <path d="M12 12h4m-2-2v4" />
-            </svg>
-          </button>
         </div>
 
-        <div className="flex min-h-12 w-full gap-2 sm:w-auto">
-          <button
-            type="submit"
-            disabled={isTesting}
-            className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-60 sm:flex-none"
-          >
-            Scan
-          </button>
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-h-12 gap-2">
+            <button
+              type="button"
+              onClick={pasteFromClipboard}
+              disabled={isTesting}
+              aria-label="Paste from clipboard"
+              title="Paste from clipboard"
+              className="flex min-h-12 min-w-12 items-center justify-center rounded-lg bg-slate-800 text-white transition-colors hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {/* Clipboard icon keeps the paste action clear without adding a text label. */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <rect x="8" y="4" width="12" height="16" rx="2" />
+                <path d="M16 4.5V3.8A1.8 1.8 0 0 0 14.2 2h-8A2.2 2.2 0 0 0 4 4.2v12A1.8 1.8 0 0 0 5.8 18H8" />
+                <path d="M12 12h4m-2-2v4" />
+              </svg>
+            </button>
+
+            <button
+              type="submit"
+              disabled={isTesting}
+              className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+            >
+              Scan
+            </button>
+          </div>
 
           <label htmlFor="scanner-type" className="sr-only">
             Security check type
@@ -214,7 +216,7 @@ export function ScannerBar() {
               setCheckType(event.target.value);
               setPanelState(null);
             }}
-            className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70 sm:w-48 sm:flex-none"
+            className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70 sm:ml-auto sm:w-56"
           >
             <option value="link">Link Security Check</option>
             <option value="password">Plain Password Security Check</option>
