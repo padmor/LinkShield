@@ -1,5 +1,5 @@
 import { LinkScannerPanel } from "@/features/link-scanner/components/LinkScannerPanel";
-import { PasswordAuditPanel } from "@/features/password-audit/components/PasswordAuditPanel";
+import { PasswordCheckerPanel } from "@/features/password-checker/components/PasswordCheckerPanel";
 
 // The homepage puts both approved security tools directly in the visitor's path.
 export default function HomePage() {
@@ -33,7 +33,7 @@ export default function HomePage() {
               Make safer decisions before you share.
             </h1>
             <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-[#aaa] sm:text-lg sm:leading-8">
-              Inspect suspicious links and review source files for insecure password handling. Choose a tool below to get started.
+              Inspect suspicious links and check publicly observable password security signals on websites. Choose a tool below to get started.
             </p>
             <p className="mt-4 text-sm font-medium text-[#62d8b7]">
               Two focused security tools. No account required.
@@ -43,7 +43,7 @@ export default function HomePage() {
           {/* Separate panels make each scanning task immediately recognizable. */}
           <div className="mt-12 grid gap-5 lg:grid-cols-2">
             <LinkScannerPanel />
-            <PasswordAuditPanel />
+            <PasswordCheckerPanel />
           </div>
 
           <p className="mt-7 flex items-start gap-3 text-sm leading-6 text-[#8c8c8c]">
@@ -51,12 +51,12 @@ export default function HomePage() {
               <rect x="5" y="10" width="14" height="11" rx="2" />
               <path d="M8 10V7a4 4 0 1 1 8 0v3" strokeLinecap="round" />
             </svg>
-            Only submit links you are authorized to inspect and source files you are permitted to audit.
+            Only submit website addresses you are authorized to inspect.
           </p>
         </section>
 
         <footer className="mx-auto flex max-w-5xl flex-col gap-2 border-t border-[#343434] pt-5 text-xs text-[#777] sm:flex-row sm:items-center sm:justify-between">
-          <span>LinkShield · Focused tools for safer links and password handling</span>
+          <span>LinkShield · Focused tools for safer links and password security</span>
           <span>Security checks provide guidance, not a guarantee of safety.</span>
         </footer>
       </div>
