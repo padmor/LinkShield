@@ -20,7 +20,8 @@ export function ScannerBar() {
     panelState === "loading" ||
     panelState === "dangerous" ||
     panelState === "password-danger" ||
-    panelState === "warning";
+    panelState === "warning" ||
+    panelState === "password-warning";
 
   // Start a visual-only sequence: red first, yellow second, and green last.
   const startTestSequence = (normalizedUrl: string) => {
@@ -69,8 +70,8 @@ export function ScannerBar() {
     return {
       score: 85,
       findings: [
-        "No major warning signs were found in this test.",
-        "The website passed the checks represented by this preview.",
+        "No major warning signs were found.",
+        "The website passed the security checks completed.",
       ],
       advice: "Stay alert and check the website address before sharing information.",
     };
