@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Shared LinkShield colors: calm neutrals with a restrained teal accent. */
+:root {
+  color-scheme: light;
+  --background: #f7f9f8;
+  --foreground: #14201d;
+  --muted: #65736e;
+  --surface: #ffffff;
+  --border: #e3eae7;
+  --accent: #087f68;
+  --accent-soft: #e7f5f1;
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; background: var(--background); }
+body { min-height: 100vh; margin: 0; background: var(--background); color: var(--foreground); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+button, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #49b99e; outline-offset: 3px; }
+::selection { background: #cceee4; color: #123b31; }
