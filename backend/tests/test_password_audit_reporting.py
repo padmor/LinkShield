@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.schemas.password_audit_report import PasswordAuditReportResponse
 from app.services.password_audit_files import validate_password_audit_files
 from app.services.password_audit_reporting import (
     MAX_PASSWORD_AUDIT_REPORT_FINDINGS,
@@ -9,7 +10,7 @@ from app.services.password_audit_reporting import (
 )
 
 
-def _report(source: str):
+def _report(source: str) -> PasswordAuditReportResponse:
     """Validate a source fixture before building its password-audit report."""
     files = validate_password_audit_files([("sample.py", source.encode("utf-8"))])
     return generate_password_audit_report(files)
@@ -82,7 +83,7 @@ def test_does_not_return_source_lines_or_credential_values() -> None:
     assert "user.password = password" not in serialized
     assert "logger.info(password)" not in serialized
     assert all(
-        set(finding.model_fields) == {
+        set(type(finding).model_fields) == {
             "filename",
             "line_number",
             "source",
