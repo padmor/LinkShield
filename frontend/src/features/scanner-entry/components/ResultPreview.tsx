@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ShieldX } from "lucide-react";
 
-// Keep the preview examples separate from the live scanner and its real results.
+// These sample reports are only for demonstrating the three possible result styles.
 const previewReports = [
   {
     key: "safe",
@@ -49,7 +49,7 @@ const previewReports = [
   },
 ] as const;
 
-// Use the same three clear colours as the approved LinkShield result designs.
+// Keep the visual treatment consistent with the approved green, yellow, and red designs.
 const toneClasses = {
   green: {
     card: "border-green-200 bg-green-50",
@@ -77,19 +77,19 @@ const toneClasses = {
   },
 } as const;
 
-// Show all three sample reports together so the user can compare their appearance.
+// Display all three example reports in one row after the user starts a test scan.
 export function ResultPreview() {
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
 
   return (
-    <section aria-labelledby="result-preview-title" className="mt-8 w-full">
+    <section aria-labelledby="result-preview-title" className="mt-4 w-full">
       <div className="mb-4 flex flex-col gap-1 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left">
         <div>
           <h2 id="result-preview-title" className="text-lg font-semibold text-slate-950">
-            Result Preview
+            Scan Result Preview
           </h2>
           <p className="text-sm text-slate-600">
-            See how LinkShield reports can look after a scan.
+            These examples show the different results a scan may return.
           </p>
         </div>
         <span className="self-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-800 sm:self-auto">
@@ -97,7 +97,7 @@ export function ResultPreview() {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {previewReports.map((report) => {
           const Icon = report.icon;
           const styles = toneClasses[report.tone];
@@ -106,13 +106,13 @@ export function ResultPreview() {
           return (
             <article
               key={report.key}
-              className={`flex flex-col rounded-xl border p-5 text-center ${styles.card}`}
+              className={`flex min-w-0 flex-col rounded-xl border p-4 text-center sm:p-5 ${styles.card}`}
             >
               <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${styles.icon}`}>
                 <Icon aria-hidden="true" className="h-8 w-8" strokeWidth={2.5} />
               </div>
 
-              <h3 className={`mt-4 text-xl font-semibold tracking-tight ${styles.title}`}>
+              <h3 className={`mt-4 text-lg font-semibold tracking-tight ${styles.title}`}>
                 {report.title}
               </h3>
               <p className="mt-2 min-h-10 text-sm text-slate-700">{report.message}</p>
