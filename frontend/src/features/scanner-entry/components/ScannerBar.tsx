@@ -6,16 +6,101 @@ import {
   ScanStatePanel,
   type ScanPanelState,
 } from "@/features/scanner-entry/components/ScanStatePanel";
-import { ResultPreview } from "@/features/scanner-entry/components/ResultPreview";
 
-// Keep the approved scanner controls intact and show the test reports after submission.
+// Simulate the three report outcomes so the interface can be reviewed before API integration.
+type DemoResultState = "dangerous" | "warning" | "safe" | "password-danger";
+
 export function ScannerBar() {
   const [checkType, setCheckType] = useState("link");
   const [websiteUrl, setWebsiteUrl] = useState("");
-  const [panelState, setPanelState] = useState<ScanPanelState | "preview" | null>(null);
+  const [panelState, setPanelState] = useState<ScanPanelState | DemoResultState | null>(null);
 
-  // Disable repeated submissions while the short preview loading state is visible.
-  const isScanning = panelState === "loading";
+  // Keep the controls disabled while the test sequence moves through its result states.
+  const isTesting =
+    panelState === "loading" ||
+    panelState === "dangerous" ||
+    panelState === "password-danger" ||
+    panelState === "warning";
+
+  // Start a visual-only sequence: red first, yellow second, and green last.
+  const startTestSequence = (normalizedUrl: string) => {
+    setWebsiteUrl(normalizedUrl);
+    setPanelState("loading");
+
+    window.setTimeout(() => {
+      setPanelState(checkType === "password" ? "password-danger" : "dangerous");
+
+      window.setTimeout(() => {
+        setPanelState(checkType === "password" ? "password-warning" : "warning");
+
+        window.setTimeout(() => {
+          setPanelState(checkType === "password" ? "password-safe" : "safe");
+        }, 2400);
+      }, 2400);
+    }, 1200);
+  };
+
+  // Resolve the displayed result details from the current simulated state.
+  const getResultDetails = () => {
+    if (panelState === "dangerous" || panelState === "password-danger") {
+      return {
+        score: 20,
+        findings: [
+          "A high-risk security warning was found.",
+          "Some website behaviour needs careful review.",
+          "Avoid sharing personal information until this is checked.",
+        ],
+        advice: "Do not enter sensitive information on this website.",
+      };
+    }
+
+    if (panelState === "warning" || panelState === "password-warning") {
+      return {
+        score: 60,
+        findings: [
+          "Some security checks need attention.",
+          "We could not confirm every safety detail.",
+          "Review the warnings before continuing.",
+        ],
+        advice: "Proceed carefully until the concerns are resolved.",
+      };
+    }
+
+    return {
+      score: 85,
+      findings: [
+        "No major warning signs were found in this test.",
+        "The website passed the checks represented by this preview.",
+      ],
+      advice: "Stay alert and check the website address before sharing information.",
+    };
+  };
+
+  const isResultState =
+    panelState === "dangerous" ||
+    panelState === "password-danger" ||
+    panelState === "warning" ||
+    panelState === "password-warning" ||
+    panelState === "safe" ||
+    panelState === "password-safe";
+
+  const resultDetails = isResultState ? getResultDetails() : null;
+  const displayState: ScanPanelState | null =
+    panelState === "password-danger"
+      ? "dangerous"
+      : panelState === "password-warning"
+        ? "warning"
+        : panelState === "password-safe"
+          ? "password-safe"
+          : panelState === "dangerous" ||
+              panelState === "warning" ||
+              panelState === "safe" ||
+              panelState === "loading" ||
+              panelState === "empty" ||
+              panelState === "invalid-url" ||
+              panelState === "failed"
+            ? panelState
+            : null;
 
   return (
     <div className="w-full">
@@ -25,7 +110,7 @@ export function ScannerBar() {
         onSubmit={(event) => {
           event.preventDefault();
 
-          // Show a clear message when the visitor submits an empty address.
+          // Give empty or malformed addresses clear feedback before starting the preview.
           const submittedUrl = websiteUrl.trim();
           if (!submittedUrl) {
             setPanelState("empty");
@@ -33,7 +118,10 @@ export function ScannerBar() {
           }
 
           try {
-            const parsedUrl = new URL(submittedUrl);
+            const parsedUrl = new URL(
+              submittedUrl.includes("://") ? submittedUrl : `https://${submittedUrl}`,
+            );
+
             if (
               !["http:", "https:"].includes(parsedUrl.protocol) ||
               !parsedUrl.hostname.includes(".")
@@ -42,12 +130,7 @@ export function ScannerBar() {
               return;
             }
 
-            // Normalize the URL, then simulate loading for this frontend-only preview.
-            setWebsiteUrl(parsedUrl.toString());
-            setPanelState("loading");
-
-            // Reveal all three sample reports after the loading state for visual testing.
-            window.setTimeout(() => setPanelState("preview"), 1200);
+            startTestSequence(parsedUrl.toString());
           } catch {
             setPanelState("invalid-url");
           }
@@ -66,21 +149,21 @@ export function ScannerBar() {
           autoCorrect="off"
           spellCheck={false}
           value={websiteUrl}
+          disabled={isTesting}
           onChange={(event) => {
             setWebsiteUrl(event.target.value);
-            // Hide the previous preview when the visitor starts a new URL.
-            if (panelState !== "loading") setPanelState(null);
+            // Clear the previous result when a new address is entered.
+            setPanelState(null);
           }}
           placeholder="Enter a URL to scan..."
-          className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70"
         />
 
         <div className="flex min-h-12 w-full gap-2 sm:w-auto">
           <button
             type="submit"
-            disabled={isScanning}
-            aria-label={isScanning ? "Scan preview is loading" : "Scan"}
-            className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white opacity-60 disabled:cursor-wait sm:flex-none"
+            disabled={isTesting}
+            className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-60 sm:flex-none"
           >
             Scan
           </button>
@@ -91,12 +174,12 @@ export function ScannerBar() {
           <select
             id="scanner-type"
             value={checkType}
+            disabled={isTesting}
             onChange={(event) => {
               setCheckType(event.target.value);
-              if (panelState !== "loading") setPanelState(null);
+              setPanelState(null);
             }}
-            disabled={isScanning}
-            className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 sm:w-48 sm:flex-none"
+            className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70 sm:w-48 sm:flex-none"
           >
             <option value="link">Link Security Check</option>
             <option value="password">Plain Password Security Check</option>
@@ -104,22 +187,16 @@ export function ScannerBar() {
         </div>
       </form>
 
-      {panelState === "loading" && (
+      {displayState && (
         <div className="mt-4">
-          <ScanStatePanel state="loading" website={websiteUrl || undefined} />
+          <ScanStatePanel
+            state={displayState}
+            website={websiteUrl || undefined}
+            score={resultDetails?.score}
+            findings={resultDetails?.findings}
+            advice={resultDetails?.advice}
+          />
         </div>
-      )}
-
-      {panelState === "empty" ||
-      panelState === "invalid-url" ||
-      panelState === "failed" ? (
-        <div className="mt-4">
-          <ScanStatePanel state={panelState} website={websiteUrl || undefined} />
-        </div>
-      ) : null}
-
-      {panelState === "preview" && (
-        <ResultPreview />
       )}
     </div>
   );
