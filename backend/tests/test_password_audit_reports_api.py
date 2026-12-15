@@ -55,8 +55,7 @@ def test_report_endpoint_rejects_empty_submission() -> None:
     """Require at least one uploaded source file."""
     response = client.post("/api/v1/scan/password-audit/report")
 
-    # Starlette rejects unexpected multipart fields during form parsing.
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 def test_report_endpoint_rejects_unsupported_file_extension() -> None:
@@ -115,4 +114,5 @@ def test_report_endpoint_rejects_unexpected_form_fields() -> None:
         ],
     )
 
-    assert response.status_code == 422
+    # Starlette rejects unexpected multipart fields during form parsing.
+    assert response.status_code == 400
