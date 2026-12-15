@@ -1,44 +1,28 @@
-// This panel gives visitors a direct place to paste a URL for inspection.
+// This panel collects a link for the link security checker.
 export function LinkScannerPanel() {
   return (
     <section
       aria-labelledby="link-scanner-title"
-      className="rounded-3xl border border-[#343434] bg-[#1f1f1f] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)] sm:p-8"
+      className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-[#123d35] text-[#62d8b7]" aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M10 13a5 5 0 0 0 7.07 0l2-2A5 5 0 0 0 12 3.93l-1.15 1.15" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20.07l1.15-1.15" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#62d8b7]">01 / Link inspection</p>
-          <h2 id="link-scanner-title" className="mt-1 text-xl font-semibold text-white">Check a link</h2>
-        </div>
-      </div>
+      <h1 id="link-scanner-title" className="text-2xl font-semibold tracking-tight text-neutral-950">
+        Check a link
+      </h1>
 
-      <p className="mt-5 max-w-md text-sm leading-6 text-[#aaa]">
-        Paste the URL you want to inspect. LinkShield checks for phishing signals, unsafe redirects, and connection risks.
-      </p>
-
-      <form className="mt-7">
-        <label htmlFor="link-url" className="mb-2 block text-sm font-medium text-[#e8e8e8]">
+      <form className="mt-8">
+        <label htmlFor="link-url" className="mb-2 block text-sm font-medium text-neutral-800">
           Website URL
         </label>
         <textarea
           id="link-url"
           name="url"
-          rows={3}
-          placeholder="Paste your link here…"
+          rows={4}
+          placeholder="Paste link"
           spellCheck={false}
           autoCapitalize="none"
           autoCorrect="off"
-          className="min-h-28 w-full resize-y rounded-2xl border border-[#454545] bg-[#181818] px-4 py-4 text-base text-white outline-none transition-colors placeholder:text-[#777] focus:border-[#62d8b7] focus:ring-2 focus:ring-[#62d8b7]/20"
+          className="min-h-32 w-full resize-y rounded-lg border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-950 outline-none transition-colors duration-300 placeholder:text-neutral-500 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20"
         />
-        <p className="mt-3 text-xs leading-5 text-[#858585]">
-          Enter a complete link beginning with https:// or http://.
-        </p>
       </form>
     </section>
   );
