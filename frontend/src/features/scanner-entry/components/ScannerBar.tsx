@@ -172,9 +172,25 @@ export function ScannerBar() {
             type="button"
             onClick={pasteFromClipboard}
             disabled={isTesting}
-            className="min-h-11 shrink-0 rounded-lg border border-blue-700 px-4 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Paste from clipboard"
+            title="Paste from clipboard"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-blue-700 text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Paste
+            {/* Clipboard icon keeps the paste action clear without adding a text label. */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+            >
+              <rect x="8" y="4" width="12" height="16" rx="2" />
+              <path d="M16 4.5V3.8A1.8 1.8 0 0 0 14.2 2h-8A2.2 2.2 0 0 0 4 4.2v12A1.8 1.8 0 0 0 5.8 18H8" />
+              <path d="M12 12h4m-2-2v4" />
+            </svg>
           </button>
         </div>
 
