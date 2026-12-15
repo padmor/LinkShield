@@ -85,22 +85,8 @@ export function ScannerBar() {
     panelState === "password-safe";
 
   const resultDetails = isResultState ? getResultDetails() : null;
-  const displayState: ScanPanelState | null =
-    panelState === "password-danger"
-      ? "dangerous"
-      : panelState === "password-warning"
-        ? "warning"
-        : panelState === "password-safe"
-          ? "password-safe"
-          : panelState === "dangerous" ||
-              panelState === "warning" ||
-              panelState === "safe" ||
-              panelState === "loading" ||
-              panelState === "empty" ||
-              panelState === "invalid-url" ||
-              panelState === "failed"
-            ? panelState
-            : null;
+  // Pass the exact result state through so password checks keep their own wording.
+  const displayState: ScanPanelState | null = panelState;
 
   return (
     <div className="w-full">
