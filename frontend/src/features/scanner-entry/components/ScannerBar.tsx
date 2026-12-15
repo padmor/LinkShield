@@ -13,6 +13,7 @@ type DemoResultState = "dangerous" | "warning" | "safe" | "password-danger";
 export function ScannerBar() {
   const [checkType, setCheckType] = useState("link");
   const [websiteUrl, setWebsiteUrl] = useState("");
+  const [pasteMessage, setPasteMessage] = useState("");
   const [panelState, setPanelState] = useState<ScanPanelState | DemoResultState | null>(null);
 
   // Keep the controls disabled while the test sequence moves through its result states.
@@ -22,6 +23,25 @@ export function ScannerBar() {
     panelState === "password-danger" ||
     panelState === "warning" ||
     panelState === "password-warning";
+
+  // Read a URL from the clipboard and place it in the scanner input.
+  const pasteFromClipboard = async () => {
+    try {
+      const clipboardText = await navigator.clipboard.readText();
+
+      if (!clipboardText.trim()) {
+        setPasteMessage("Your clipboard is empty.");
+        return;
+      }
+
+      setWebsiteUrl(clipboardText.trim());
+      setPanelState(null);
+      setPasteMessage("URL pasted.");
+    } catch {
+      // Clipboard access can be blocked by browser permissions or an insecure context.
+      setPasteMessage("Clipboard access unavailable. Paste the URL manually.");
+    }
+  };
 
   // Start a visual-only sequence: red first, yellow second, and green last.
   const startTestSequence = (normalizedUrl: string) => {
@@ -126,25 +146,37 @@ export function ScannerBar() {
         <label htmlFor="scanner-url" className="sr-only">
           Website URL
         </label>
-        <input
-          id="scanner-url"
-          name="url"
-          type="text"
-          inputMode="url"
-          autoComplete="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={websiteUrl}
-          disabled={isTesting}
-          onChange={(event) => {
-            setWebsiteUrl(event.target.value);
-            // Clear the previous result when a new address is entered.
-            setPanelState(null);
-          }}
-          placeholder="Enter a URL to scan..."
-          className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70"
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <input
+            id="scanner-url"
+            name="url"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={websiteUrl}
+            disabled={isTesting}
+            onChange={(event) => {
+              setWebsiteUrl(event.target.value);
+              setPasteMessage("");
+              // Clear the previous result when a new address is entered.
+              setPanelState(null);
+            }}
+            placeholder="Enter a URL to scan..."
+            className="min-h-12 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70"
+          />
+
+          <button
+            type="button"
+            onClick={pasteFromClipboard}
+            disabled={isTesting}
+            className="min-h-11 shrink-0 rounded-lg border border-blue-700 px-4 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Paste
+          </button>
+        </div>
 
         <div className="flex min-h-12 w-full gap-2 sm:w-auto">
           <button
@@ -173,6 +205,12 @@ export function ScannerBar() {
           </select>
         </div>
       </form>
+
+      {pasteMessage && (
+        <p className="mt-2 px-1 text-sm text-slate-600" role="status" aria-live="polite">
+          {pasteMessage}
+        </p>
+      )}
 
       {displayState && (
         <div className="mt-4">
