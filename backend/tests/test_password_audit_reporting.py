@@ -103,12 +103,11 @@ def test_rejects_empty_validated_file_collection() -> None:
 
 def test_combined_findings_are_capped_and_summaries_match_returned_items() -> None:
     """Apply one report-wide cap across both detector result sets."""
-    source_parts = []
+    source_parts = ["password = request.form['password']"]
     for index in range(60):
         source_parts.extend(
             [
-                f"raw_password_{index} = request.form['password']",
-                f"user_{index}.password = raw_password_{index}",
+                f"user_{index}.password = password",
                 f"db.add(user_{index})",
             ]
         )
