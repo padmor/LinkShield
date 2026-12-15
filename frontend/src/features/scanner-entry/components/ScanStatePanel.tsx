@@ -12,7 +12,7 @@ import {
   ShieldX,
 } from "lucide-react";
 
-// Keep the ten approved scanner states in one small, reusable display module.
+// Keep every scanner status in one reusable, accessible result component.
 export type ScanPanelState =
   | "loading"
   | "safe"
@@ -20,6 +20,7 @@ export type ScanPanelState =
   | "dangerous"
   | "password-safe"
   | "password-warning"
+  | "password-danger"
   | "failed"
   | "invalid-url"
   | "empty";
@@ -32,7 +33,7 @@ type ScanStatePanelProps = {
   advice?: string;
 };
 
-// Map each result to plain-language text and the approved visual treatment.
+// Use plain-language messages for link and password security outcomes.
 const panelContent = {
   safe: {
     title: "This Link Looks Safe",
@@ -61,12 +62,18 @@ const panelContent = {
   "password-warning": {
     title: "Password Security Needs Attention",
     message: "We found password security concerns worth reviewing.",
-    icon: LockKeyhole,
+    icon: AlertTriangle,
     tone: "amber",
+  },
+  "password-danger": {
+    title: "Serious Password Security Risk",
+    message: "The website may expose users to serious password security risks.",
+    icon: ShieldX,
+    tone: "red",
   },
 } as const;
 
-// Render a loading, result, or input/error state without inventing scan findings.
+// Render loading, input errors, or a result supplied by the scanner flow.
 export function ScanStatePanel({
   state,
   website,
@@ -76,7 +83,7 @@ export function ScanStatePanel({
 }: ScanStatePanelProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  // The approved loading view replaces the results card while a scan is running.
+  // Show the approved loading screen while a scan is in progress.
   if (state === "loading") {
     return (
       <section
@@ -137,7 +144,7 @@ export function ScanStatePanel({
     );
   }
 
-  // A result card only displays scores and findings supplied by a real scan response.
+  // Apply the colour and icon that match the selected report outcome.
   const content = panelContent[state];
   const Icon = content.icon;
   const toneClasses = {
