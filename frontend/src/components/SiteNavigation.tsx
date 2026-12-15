@@ -12,7 +12,7 @@ export function SiteNavigation() {
           <svg
             aria-hidden="true"
             viewBox="0 0 40 40"
-            className="h-9 w-9 shrink-0"
+            className="h-12 w-12 shrink-0"
             fill="none"
           >
             <path
