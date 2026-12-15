@@ -1,12 +1,12 @@
-// Keep the one page header quiet so the product name is the only brand copy.
+// A single dark header keeps the project identity clear without extra navigation.
 export function SiteNavigation() {
   return (
-    <header className="w-full px-5 pt-6 sm:px-8">
-      <div className="mx-auto flex max-w-6xl items-center">
+    <header className="w-full bg-slate-800 px-5 sm:px-8">
+      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center">
         <a
           href="/"
           aria-label="LinkShield home"
-          className="rounded-md text-xl font-semibold tracking-tight text-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+          className="rounded-md text-xl font-semibold tracking-tight text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           LinkShield
         </a>
