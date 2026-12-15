@@ -33,7 +33,6 @@ export function PasswordAuditPanel() {
             </svg>
           </span>
           <span className="mt-4 text-sm font-semibold text-white">Choose files to audit</span>
-          <span className="mt-1 text-xs text-[#858585]">or drop them here</span>
           <input
             id="audit-files"
             name="files"
