@@ -7,6 +7,21 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_report_endpoint_documents_multipart_file_field() -> None:
+    """Expose the report endpoint's required file picker in Swagger UI."""
+    operation = app.openapi()["paths"]["/api/v1/scan/password-audit/report"]["post"]
+    request_body = operation["requestBody"]
+    multipart_schema = request_body["content"]["multipart/form-data"]["schema"]
+
+    assert request_body["required"] is True
+    assert multipart_schema["required"] == ["files"]
+    assert multipart_schema["properties"]["files"] == {
+        "type": "array",
+        "items": {"type": "string", "format": "binary"},
+        "description": "Source files to inspect (up to ten files).",
+    }
+
+
 def test_report_endpoint_combines_findings_without_source_or_secrets() -> None:
     """Return combined detector findings while excluding uploaded source content."""
     secret = "api-report-secret-must-not-leak-8142"
