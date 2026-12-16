@@ -6,3 +6,7 @@ venv/
 .env
 .env.*
 !.env.example
+
+# Frontend dependencies and generated Next.js build output
+node_modules/
+.next/
