@@ -17,6 +17,7 @@ export type ScanPanelState =
   | "loading"
   | "safe"
   | "warning"
+  | "inconclusive"
   | "dangerous"
   | "password-safe"
   | "password-warning"
@@ -31,25 +32,32 @@ type ScanStatePanelProps = {
   score?: number | null;
   findings?: string[];
   advice?: string;
+  errorMessage?: string;
 };
 
-// Use plain-language messages for link and password security outcomes.
+// Use cautious wording: an automated result is never a guarantee of safety.
 const panelContent = {
   safe: {
-    title: "This Link Looks Safe",
-    message: "We did not find obvious security warning signs.",
+    title: "No Obvious Threats Found",
+    message: "The checks completed did not identify obvious phishing indicators.",
     icon: Check,
     tone: "green",
   },
   warning: {
     title: "Proceed with Caution",
-    message: "We found a few things you should check before continuing.",
+    message: "The scan found indicators that deserve review before you continue.",
     icon: AlertTriangle,
+    tone: "amber",
+  },
+  inconclusive: {
+    title: "Scan Was Inconclusive",
+    message: "There was not enough reliable information to complete the assessment.",
+    icon: Info,
     tone: "amber",
   },
   dangerous: {
     title: "This Link Looks Risky",
-    message: "We found signs that this link may be unsafe.",
+    message: "The scan found high-risk indicators associated with this link.",
     icon: ShieldX,
     tone: "red",
   },
@@ -80,10 +88,11 @@ export function ScanStatePanel({
   score,
   findings = [],
   advice,
+  errorMessage,
 }: ScanStatePanelProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  // Show the approved loading screen while a scan is in progress.
+  // Show the loading screen while the real API requests are in progress.
   if (state === "loading") {
     return (
       <section
@@ -100,13 +109,13 @@ export function ScanStatePanel({
           Scanning Your Link...
         </h2>
         <p className="mt-2 max-w-md text-sm text-slate-700 sm:text-base">
-          Please wait while we analyse the security of this website.
+          Please wait while we validate the address and inspect its security indicators.
         </p>
       </section>
     );
   }
 
-  // Keep empty input and invalid URL feedback distinct and easy to understand.
+  // Keep empty input and API validation feedback distinct from scan outcomes.
   if (state === "empty" || state === "invalid-url" || state === "failed") {
     const errorContent = {
       empty: {
@@ -123,7 +132,7 @@ export function ScanStatePanel({
       },
       failed: {
         title: "Scan Failed",
-        message: "We could not complete the scan.",
+        message: errorMessage ?? "We could not complete the scan.",
         icon: AlertCircle,
         action: "Please try again in a moment.",
       },
@@ -215,7 +224,7 @@ export function ScanStatePanel({
           {detailsOpen && (
             <div className="mt-3 space-y-3 text-sm text-slate-800">
               {findings.length > 0 && (
-                <ul className="list-disc space-y-1 pl-5">
+                <ul className="list-disc space-y-2 pl-5">
                   {findings.map((finding, index) => (
                     <li key={`${index}-${finding}`}>{finding}</li>
                   ))}
