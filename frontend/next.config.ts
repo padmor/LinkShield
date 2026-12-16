@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/linkshield/:path*",
-        destination: `${backendApiUrl}/:path*`,
+        // Restore the FastAPI /api prefix removed from the public proxy path.
+        destination: `${backendApiUrl}/api/:path*`,
       },
     ];
   },
