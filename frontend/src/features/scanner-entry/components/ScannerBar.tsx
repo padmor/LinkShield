@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import {
   ScanStatePanel,
@@ -46,7 +46,7 @@ export function ScannerBar() {
   };
 
   // Submit the URL to validation first, then run the real phishing-indicator inspection.
-  const handleScan = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleScan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const submittedUrl = websiteUrl.trim();
