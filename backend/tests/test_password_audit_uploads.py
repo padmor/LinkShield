@@ -7,6 +7,21 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_upload_openapi_documents_multiple_file_field() -> None:
+    """Expose the multipart files field in Swagger without changing parsing."""
+    operation = app.openapi()["paths"]["/api/v1/scan/password-audit/files"]["post"]
+    request_body = operation["requestBody"]
+    multipart_schema = request_body["content"]["multipart/form-data"]["schema"]
+
+    assert request_body["required"] is True
+    assert multipart_schema["required"] == ["files"]
+    assert multipart_schema["properties"]["files"] == {
+        "type": "array",
+        "items": {"type": "string", "format": "binary"},
+        "description": "Source files to validate (up to ten files).",
+    }
+
+
 def test_upload_returns_metadata_without_source_contents() -> None:
     """Accept a valid source file and expose metadata only."""
     source = b"password = input('Password: ')\n"

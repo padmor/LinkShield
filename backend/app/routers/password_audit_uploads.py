@@ -24,6 +24,30 @@ router = APIRouter(prefix="/api/v1/scan", tags=["Password audit uploads"])
     "/password-audit/files",
     response_model=PasswordAuditUploadResponse,
     status_code=status.HTTP_200_OK,
+    # The route parses Request manually to enforce Starlette's max_files limit.
+    # Document the multipart contract explicitly so Swagger renders file inputs.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["files"],
+                        "properties": {
+                            "files": {
+                                "type": "array",
+                                "items": {"type": "string", "format": "binary"},
+                                "description": (
+                                    "Source files to validate (up to ten files)."
+                                ),
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
 )
 async def upload_password_audit_files(request: Request) -> PasswordAuditUploadResponse:
     """Parse at most ten multipart files, validate them, and return metadata only."""
