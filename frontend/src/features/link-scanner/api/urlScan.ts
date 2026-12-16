@@ -1,5 +1,5 @@
 /**
- * Typed client for the public URL validation and phishing inspection endpoints.
+ * Typed client for the public URL validation and complete link security scan.
  */
 
 export type PhishingFinding = {
@@ -9,12 +9,94 @@ export type PhishingFinding = {
   evidence: string;
 };
 
-export type PhishingScanResponse = {
+export type SecurityReportResponse = {
   status: "suspicious" | "no_obvious_threat" | "inconclusive";
-  risk_level: "low" | "medium" | "high" | "unknown";
+  score: number | null;
+  assessment:
+    | "high_risk"
+    | "moderate_risk"
+    | "low_risk"
+    | "few_or_no_indicators"
+    | "inconclusive";
+  deducted_points: number;
   url: string;
   findings: PhishingFinding[];
+  severity_counts: { low: number; medium: number; high: number };
   message: string;
+};
+
+export type DomainInspectionResponse = {
+  domain: string;
+  records: Record<
+    string,
+    { status: string; values: string[]; ttl_seconds: number | null }
+  >;
+  ip_assessment: Array<{
+    address: string;
+    version: number;
+    is_global: boolean;
+    classification: string;
+  }>;
+  message: string;
+};
+
+export type HttpsInspectionResponse = {
+  domain: string;
+  port: number;
+  https_available: boolean;
+  connection: {
+    status: "connected" | "unavailable" | "timeout" | "blocked" | "error";
+    protocol_version?: string | null;
+    cipher_suite?: string | null;
+  };
+  certificate?: {
+    present: boolean;
+    trusted?: boolean | null;
+    hostname_matches?: boolean | null;
+    valid_from?: string | null;
+    expires_at?: string | null;
+    days_until_expiry?: number | null;
+    issuer?: Record<string, string>;
+    subject?: Record<string, string>;
+    status:
+      | "valid"
+      | "expired"
+      | "not_yet_valid"
+      | "hostname_mismatch"
+      | "untrusted"
+      | "unavailable"
+      | "unknown";
+  } | null;
+  message: string;
+};
+
+export type RedirectInspectionResponse = {
+  original_url: string;
+  final_url: string | null;
+  redirects: Array<{
+    source_url: string;
+    destination_url: string;
+    status_code: number;
+    destination_validation: "accepted" | "blocked";
+    validation_reason: string | null;
+  }>;
+  redirect_count: number;
+  status:
+    | "completed"
+    | "blocked"
+    | "loop_detected"
+    | "max_redirects_exceeded"
+    | "unavailable"
+    | "invalid_redirect";
+  message: string;
+};
+
+export type LinkScanResponse = {
+  report: SecurityReportResponse;
+  domain: DomainInspectionResponse | null;
+  https: HttpsInspectionResponse | null;
+  redirects: RedirectInspectionResponse | null;
+  inspectionWarnings: string[];
 };
 
 type UrlSubmissionResponse = {
@@ -32,11 +114,7 @@ async function readApiError(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
 
-    if (
-      typeof body === "object" &&
-      body !== null &&
-      "detail" in body
-    ) {
+    if (typeof body === "object" && body !== null && "detail" in body) {
       const detail = (body as { detail?: unknown }).detail;
       if (typeof detail === "string") return detail;
       if (Array.isArray(detail)) {
@@ -58,8 +136,41 @@ async function readApiError(response: Response): Promise<string> {
     : "The submitted URL could not be accepted. Check it and try again.";
 }
 
-/** Validate and normalize the URL before requesting the phishing assessment. */
-export async function scanUrl(url: string): Promise<PhishingScanResponse> {
+/** Send one JSON request and normalize API failures into safe user-facing errors. */
+async function postJson<T>(path: string, url: string): Promise<T> {
+  const response = await fetch(`${API_PREFIX}/v1/scan/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await readApiError(response));
+  }
+
+  return (await response.json()) as T;
+}
+
+/** Keep secondary inspections independent so one unavailable check cannot erase a report. */
+async function optionalInspection<T>(
+  path: string,
+  url: string,
+): Promise<{ result: T | null; warning: string | null }> {
+  try {
+    return { result: await postJson<T>(path, url), warning: null };
+  } catch (error) {
+    return {
+      result: null,
+      warning:
+        error instanceof Error
+          ? `${path} inspection: ${error.message}`
+          : `${path} inspection could not be completed.`,
+    };
+  }
+}
+
+/** Validate once, then aggregate the report and supporting inspections. */
+export async function scanUrl(url: string): Promise<LinkScanResponse> {
   const validationResponse = await fetch(`${API_PREFIX}/v1/scan/url`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -71,16 +182,23 @@ export async function scanUrl(url: string): Promise<PhishingScanResponse> {
   }
 
   const validated = (await validationResponse.json()) as UrlSubmissionResponse;
+  const normalizedUrl = validated.normalized_url;
 
-  const scanResponse = await fetch(`${API_PREFIX}/v1/scan/phishing`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: validated.normalized_url }),
-  });
+  // The consolidated report is essential; the other inspections may fail independently.
+  const [report, domain, https, redirects] = await Promise.all([
+    postJson<SecurityReportResponse>("report", normalizedUrl),
+    optionalInspection<DomainInspectionResponse>("domain", normalizedUrl),
+    optionalInspection<HttpsInspectionResponse>("https", normalizedUrl),
+    optionalInspection<RedirectInspectionResponse>("redirects", normalizedUrl),
+  ]);
 
-  if (!scanResponse.ok) {
-    throw new Error(await readApiError(scanResponse));
-  }
-
-  return (await scanResponse.json()) as PhishingScanResponse;
+  return {
+    report,
+    domain: domain.result,
+    https: https.result,
+    redirects: redirects.result,
+    inspectionWarnings: [domain.warning, https.warning, redirects.warning].filter(
+      (warning): warning is string => warning !== null,
+    ),
+  };
 }
