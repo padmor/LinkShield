@@ -197,6 +197,7 @@ export function ScannerBar() {
   // Include report and inspection notes without exposing source code or secrets.
   const linkAdvice = scanResult
     ? [
+        `Assessment: ${scanResult.report.assessment.replace(/_/g, " ")}. ${scanResult.report.deducted_points} point(s) deducted.`,
         scanResult.report.message,
         scanResult.domain?.message,
         scanResult.https?.message,
@@ -370,11 +371,15 @@ function formatLinkFindings(result: LinkScanResponse): string[] {
   );
 
   if (result.domain) {
-    const foundRecords = Object.entries(result.domain.records)
-      .filter(([, record]) => record.status === "found")
-      .map(([recordType, record]) => `${recordType}: ${record.values.join(", ")}`);
+    findings.push(`Domain inspection: ${result.domain.domain}.`);
     findings.push(
-      `Domain inspection for ${result.domain.domain}: ${foundRecords.length} DNS record type(s) returned data.`,
+      ...Object.entries(result.domain.records).map(([recordType, record]) => {
+        const values = record.values
+          .slice(0, 3)
+          .map((value) => (value.length > 160 ? `${value.slice(0, 157)}...` : value));
+        const valueSummary = values.length > 0 ? `: ${values.join(", ")}` : "";
+        return `DNS ${recordType}: ${record.status}${valueSummary}.`;
+      }),
     );
     findings.push(
       ...result.domain.ip_assessment.map(
@@ -387,10 +392,17 @@ function formatLinkFindings(result: LinkScanResponse): string[] {
   if (result.https) {
     const certificate = result.https.certificate;
     findings.push(
-      `HTTPS: ${result.https.https_available ? "available" : "unavailable"}; connection: ${result.https.connection.status}; certificate: ${certificate?.status ?? "not presented"}.`,
+      `HTTPS: ${result.https.https_available ? "available" : "unavailable"}; connection: ${result.https.connection.status}; protocol: ${result.https.connection.protocol_version ?? "not negotiated"}; certificate: ${certificate?.status ?? "not presented"}.`,
     );
-    if (certificate?.days_until_expiry !== null && certificate?.days_until_expiry !== undefined) {
-      findings.push(`TLS certificate expires in ${certificate.days_until_expiry} day(s).`);
+    if (certificate?.trusted !== null && certificate?.trusted !== undefined) {
+      findings.push(`TLS certificate trusted: ${certificate.trusted ? "yes" : "no"}.`);
+    }
+    if (certificate?.hostname_matches !== null && certificate?.hostname_matches !== undefined) {
+      findings.push(`TLS certificate hostname match: ${certificate.hostname_matches ? "yes" : "no"}.`);
+    }
+    const daysUntilExpiry = certificate?.days_until_expiry;
+    if (typeof daysUntilExpiry === "number") {
+      findings.push(`TLS certificate expires in ${daysUntilExpiry} day(s).`);
     }
   }
 
