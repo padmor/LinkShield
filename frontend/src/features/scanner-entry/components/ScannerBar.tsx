@@ -6,23 +6,16 @@ import {
   ScanStatePanel,
   type ScanPanelState,
 } from "@/features/scanner-entry/components/ScanStatePanel";
-
-// Simulate the three report outcomes so the interface can be reviewed before API integration.
-type DemoResultState = "dangerous" | "warning" | "safe" | "password-danger";
+import { scanUrl, type PhishingScanResponse } from "@/features/link-scanner/api/urlScan";
 
 export function ScannerBar() {
   const [checkType, setCheckType] = useState("link");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [pasteMessage, setPasteMessage] = useState("");
-  const [panelState, setPanelState] = useState<ScanPanelState | DemoResultState | null>(null);
-
-  // Keep the controls disabled while the test sequence moves through its result states.
-  const isTesting =
-    panelState === "loading" ||
-    panelState === "dangerous" ||
-    panelState === "password-danger" ||
-    panelState === "warning" ||
-    panelState === "password-warning";
+  const [panelState, setPanelState] = useState<ScanPanelState | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>();
+  const [scanResult, setScanResult] = useState<PhishingScanResponse | null>(null);
 
   // Read a URL from the clipboard and place it in the scanner input.
   const pasteFromClipboard = async () => {
@@ -36,6 +29,8 @@ export function ScannerBar() {
 
       setWebsiteUrl(clipboardText.trim());
       setPanelState(null);
+      setScanResult(null);
+      setErrorMessage(undefined);
       setPasteMessage("URL pasted.");
     } catch {
       // Clipboard access can be blocked by browser permissions or an insecure context.
@@ -43,105 +38,81 @@ export function ScannerBar() {
     }
   };
 
-  // Start a visual-only sequence: red first, yellow second, and green last.
-  const startTestSequence = (normalizedUrl: string) => {
-    setWebsiteUrl(normalizedUrl);
-    setPanelState("loading");
-
-    window.setTimeout(() => {
-      setPanelState(checkType === "password" ? "password-danger" : "dangerous");
-
-      window.setTimeout(() => {
-        setPanelState(checkType === "password" ? "password-warning" : "warning");
-
-        window.setTimeout(() => {
-          setPanelState(checkType === "password" ? "password-safe" : "safe");
-        }, 2400);
-      }, 2400);
-    }, 1200);
+  // Translate the backend's qualitative result into the existing result panel states.
+  const getPanelState = (result: PhishingScanResponse): ScanPanelState => {
+    if (result.status === "no_obvious_threat") return "safe";
+    if (result.status === "inconclusive") return "inconclusive";
+    return result.risk_level === "high" ? "dangerous" : "warning";
   };
 
-  // Resolve the displayed result details from the current simulated state.
-  const getResultDetails = () => {
-    if (panelState === "dangerous" || panelState === "password-danger") {
-      return {
-        score: 20,
-        findings: [
-          "A high-risk security warning was found.",
-          "Some website behaviour needs careful review.",
-          "Avoid sharing personal information until this is checked.",
-        ],
-        advice: "Do not enter sensitive information on this website.",
-      };
+  // Submit the URL to validation first, then run the real phishing-indicator inspection.
+  const handleScan = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const submittedUrl = websiteUrl.trim();
+    setErrorMessage(undefined);
+    setScanResult(null);
+    setPasteMessage("");
+
+    if (!submittedUrl) {
+      setPanelState("empty");
+      return;
     }
 
-    if (panelState === "warning" || panelState === "password-warning") {
-      return {
-        score: 60,
-        findings: [
-          "Some security checks need attention.",
-          "We could not confirm every safety detail.",
-          "Review the warnings before continuing.",
-        ],
-        advice: "Proceed carefully until the concerns are resolved.",
-      };
+    // Password auditing is a separate approved module and is not connected in this step.
+    if (checkType === "password") {
+      setPanelState("failed");
+      setErrorMessage("Password auditing is not connected yet. Please select Link Security Check.");
+      return;
     }
 
-    return {
-      score: 85,
-      findings: [
-        "No major warning signs were found.",
-        "The website passed the security checks completed.",
-      ],
-      advice: "Stay alert and check the website address before sharing information.",
-    };
+    try {
+      const parsedUrl = new URL(
+        submittedUrl.includes("://") ? submittedUrl : `https://${submittedUrl}`,
+      );
+
+      if (
+        !["http:", "https:"].includes(parsedUrl.protocol) ||
+        !parsedUrl.hostname.includes(".")
+      ) {
+        setPanelState("invalid-url");
+        return;
+      }
+
+      setWebsiteUrl(parsedUrl.toString());
+      setIsScanning(true);
+      setPanelState("loading");
+
+      const result = await scanUrl(parsedUrl.toString());
+      setScanResult(result);
+      setWebsiteUrl(result.url);
+      setPanelState(getPanelState(result));
+    } catch (error) {
+      // Show API validation details when available; otherwise use a safe fallback.
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "The security service could not complete the scan.",
+      );
+      setPanelState("failed");
+    } finally {
+      setIsScanning(false);
+    }
   };
 
-  const isResultState =
-    panelState === "dangerous" ||
-    panelState === "password-danger" ||
-    panelState === "warning" ||
-    panelState === "password-warning" ||
-    panelState === "safe" ||
-    panelState === "password-safe";
-
-  const resultDetails = isResultState ? getResultDetails() : null;
-  // Pass the exact result state through so password checks keep their own wording.
-  const displayState: ScanPanelState | null = panelState;
+  // Present only findings returned by the backend, including their evidence and severity.
+  const resultFindings =
+    scanResult?.findings.map(
+      (finding) =>
+        `${finding.severity.toUpperCase()}: ${finding.description} Evidence: ${finding.evidence}`,
+    ) ?? [];
 
   return (
     <div className="w-full">
       <form
         aria-label="Choose a security check"
         className="flex w-full flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          // Give empty or malformed addresses clear feedback before starting the preview.
-          const submittedUrl = websiteUrl.trim();
-          if (!submittedUrl) {
-            setPanelState("empty");
-            return;
-          }
-
-          try {
-            const parsedUrl = new URL(
-              submittedUrl.includes("://") ? submittedUrl : `https://${submittedUrl}`,
-            );
-
-            if (
-              !["http:", "https:"].includes(parsedUrl.protocol) ||
-              !parsedUrl.hostname.includes(".")
-            ) {
-              setPanelState("invalid-url");
-              return;
-            }
-
-            startTestSequence(parsedUrl.toString());
-          } catch {
-            setPanelState("invalid-url");
-          }
-        }}
+        onSubmit={handleScan}
       >
         <label htmlFor="scanner-url" className="sr-only">
           Website URL
@@ -157,10 +128,12 @@ export function ScannerBar() {
             autoCorrect="off"
             spellCheck={false}
             value={websiteUrl}
-            disabled={isTesting}
+            disabled={isScanning}
             onChange={(event) => {
               setWebsiteUrl(event.target.value);
               setPasteMessage("");
+              setErrorMessage(undefined);
+              setScanResult(null);
               // Clear the previous result when a new address is entered.
               setPanelState(null);
             }}
@@ -174,7 +147,7 @@ export function ScannerBar() {
             <button
               type="button"
               onClick={pasteFromClipboard}
-              disabled={isTesting}
+              disabled={isScanning}
               aria-label="Paste from clipboard"
               title="Paste from clipboard"
               className="flex min-h-12 min-w-12 items-center justify-center rounded-lg bg-slate-800 text-white transition-colors hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
@@ -198,10 +171,10 @@ export function ScannerBar() {
 
             <button
               type="submit"
-              disabled={isTesting}
+              disabled={isScanning}
               className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
             >
-              Scan
+              {isScanning ? "Scanning..." : "Scan"}
             </button>
           </div>
 
@@ -211,10 +184,12 @@ export function ScannerBar() {
           <select
             id="scanner-type"
             value={checkType}
-            disabled={isTesting}
+            disabled={isScanning}
             onChange={(event) => {
               setCheckType(event.target.value);
               setPanelState(null);
+              setScanResult(null);
+              setErrorMessage(undefined);
             }}
             className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-70 sm:ml-auto sm:w-56"
           >
@@ -230,14 +205,14 @@ export function ScannerBar() {
         </p>
       )}
 
-      {displayState && (
+      {panelState && (
         <div className="mt-4">
           <ScanStatePanel
-            state={displayState}
+            state={panelState}
             website={websiteUrl || undefined}
-            score={resultDetails?.score}
-            findings={resultDetails?.findings}
-            advice={resultDetails?.advice}
+            findings={resultFindings}
+            advice={scanResult?.message}
+            errorMessage={errorMessage}
           />
         </div>
       )}
