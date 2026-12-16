@@ -6,7 +6,10 @@ import {
   ScanStatePanel,
   type ScanPanelState,
 } from "@/features/scanner-entry/components/ScanStatePanel";
-import { scanUrl, type PhishingScanResponse } from "@/features/link-scanner/api/urlScan";
+import {
+  scanUrl,
+  type LinkScanResponse,
+} from "@/features/link-scanner/api/urlScan";
 import {
   scanPasswordFiles,
   type PasswordAuditReport,
@@ -20,7 +23,7 @@ export function ScannerBar() {
   const [panelState, setPanelState] = useState<ScanPanelState | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
-  const [scanResult, setScanResult] = useState<PhishingScanResponse | null>(null);
+  const [scanResult, setScanResult] = useState<LinkScanResponse | null>(null);
   const [passwordReport, setPasswordReport] = useState<PasswordAuditReport | null>(null);
 
   // Clear old output whenever the user changes the selected input.
@@ -50,11 +53,50 @@ export function ScannerBar() {
     }
   };
 
-  // Translate the backend's qualitative result into the existing result panel states.
-  const getLinkPanelState = (result: PhishingScanResponse): ScanPanelState => {
-    if (result.status === "no_obvious_threat") return "safe";
-    if (result.status === "inconclusive") return "inconclusive";
-    return result.risk_level === "high" ? "dangerous" : "warning";
+  // Determine the overall link status using the report and the supporting inspections.
+  const getLinkPanelState = (result: LinkScanResponse): ScanPanelState => {
+    const report = result.report;
+    const certificateStatus = result.https?.certificate?.status;
+    const hasBlockedRedirect = result.redirects?.redirects.some(
+      (hop) => hop.destination_validation === "blocked",
+    );
+    const hasUnsafeAddress = result.domain?.ip_assessment.some(
+      (address) => !address.is_global,
+    );
+
+    if (
+      hasUnsafeAddress ||
+      hasBlockedRedirect ||
+      ["expired", "hostname_mismatch", "untrusted", "not_yet_valid"].includes(
+        certificateStatus ?? "",
+      )
+    ) {
+      return "dangerous";
+    }
+
+    if (
+      report.status === "inconclusive" ||
+      result.redirects?.status === "unavailable" ||
+      result.redirects?.status === "loop_detected" ||
+      result.redirects?.status === "max_redirects_exceeded" ||
+      result.redirects?.status === "invalid_redirect"
+    ) {
+      return report.status === "suspicious" ? "warning" : "inconclusive";
+    }
+
+    if (report.status === "suspicious") {
+      return report.severity_counts.high > 0 ? "dangerous" : "warning";
+    }
+
+    if (
+      result.inspectionWarnings.length > 0 ||
+      !result.https?.https_available ||
+      result.https?.certificate?.status !== "valid"
+    ) {
+      return "warning";
+    }
+
+    return "safe";
   };
 
   // Display only safe finding metadata returned by the password-audit API.
@@ -134,7 +176,7 @@ export function ScannerBar() {
 
       const result = await scanUrl(parsedUrl.toString());
       setScanResult(result);
-      setWebsiteUrl(result.url);
+      setWebsiteUrl(result.report.url);
       setPanelState(getLinkPanelState(result));
     } catch (error) {
       // Show safe API validation details when available, otherwise use a fallback.
@@ -149,14 +191,23 @@ export function ScannerBar() {
     }
   };
 
-  // Format URL findings using evidence supplied by the backend.
-  const linkFindings =
-    scanResult?.findings.map(
-      (finding) =>
-        `${finding.severity.toUpperCase()}: ${finding.description} Evidence: ${finding.evidence}`,
-    ) ?? [];
+  // Convert structured link results into readable evidence for the shared result panel.
+  const linkFindings = scanResult ? formatLinkFindings(scanResult) : [];
 
-  // Include file name, line, severity, and confidence without exposing source code or secrets.
+  // Include report and inspection notes without exposing source code or secrets.
+  const linkAdvice = scanResult
+    ? [
+        scanResult.report.message,
+        scanResult.domain?.message,
+        scanResult.https?.message,
+        scanResult.redirects?.message,
+        ...scanResult.inspectionWarnings,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : undefined;
+
+  // Keep password findings limited to metadata; never display submitted secret values.
   const passwordFindings =
     passwordReport?.findings.map(
       (finding) =>
@@ -165,9 +216,8 @@ export function ScannerBar() {
 
   const visibleFindings = checkType === "password" ? passwordFindings : linkFindings;
   const visibleAdvice =
-    checkType === "password" && passwordReport
-      ? `${passwordReport.files_inspected} file(s) inspected. ${passwordReport.message}`
-      : scanResult?.message;
+    checkType === "password" && passwordReport ? passwordReport.message : linkAdvice;
+  const visibleScore = checkType === "link" ? scanResult?.report.score : undefined;
 
   return (
     <div className="w-full">
@@ -301,6 +351,7 @@ export function ScannerBar() {
           <ScanStatePanel
             state={panelState}
             website={checkType === "link" ? websiteUrl || undefined : undefined}
+            score={visibleScore}
             findings={visibleFindings}
             advice={visibleAdvice}
             errorMessage={errorMessage}
@@ -309,4 +360,55 @@ export function ScannerBar() {
       )}
     </div>
   );
+}
+
+/** Keep every returned inspection visible in the existing expandable details area. */
+function formatLinkFindings(result: LinkScanResponse): string[] {
+  const findings = result.report.findings.map(
+    (finding) =>
+      `${finding.severity.toUpperCase()}: ${finding.description} Evidence: ${finding.evidence}`,
+  );
+
+  if (result.domain) {
+    const foundRecords = Object.entries(result.domain.records)
+      .filter(([, record]) => record.status === "found")
+      .map(([recordType, record]) => `${recordType}: ${record.values.join(", ")}`);
+    findings.push(
+      `Domain inspection for ${result.domain.domain}: ${foundRecords.length} DNS record type(s) returned data.`,
+    );
+    findings.push(
+      ...result.domain.ip_assessment.map(
+        (address) =>
+          `DNS address ${address.address}: ${address.classification.replace(/_/g, " ")}.`,
+      ),
+    );
+  }
+
+  if (result.https) {
+    const certificate = result.https.certificate;
+    findings.push(
+      `HTTPS: ${result.https.https_available ? "available" : "unavailable"}; connection: ${result.https.connection.status}; certificate: ${certificate?.status ?? "not presented"}.`,
+    );
+    if (certificate?.days_until_expiry !== null && certificate?.days_until_expiry !== undefined) {
+      findings.push(`TLS certificate expires in ${certificate.days_until_expiry} day(s).`);
+    }
+  }
+
+  if (result.redirects) {
+    findings.push(
+      `Redirect inspection: ${result.redirects.status}; ${result.redirects.redirect_count} redirect(s) checked.`,
+    );
+    if (result.redirects.final_url) {
+      findings.push(`Final destination: ${result.redirects.final_url}`);
+    }
+    findings.push(
+      ...result.redirects.redirects.map(
+        (hop) =>
+          `Redirect ${hop.status_code} to ${hop.destination_url}: ${hop.destination_validation}${hop.validation_reason ? ` (${hop.validation_reason})` : ""}.`,
+      ),
+    );
+  }
+
+  findings.push(...result.inspectionWarnings);
+  return findings;
 }
