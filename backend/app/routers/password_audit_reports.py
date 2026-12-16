@@ -21,6 +21,29 @@ router = APIRouter(prefix="/api/v1/scan", tags=["Password audit reporting"])
     "/password-audit/report",
     response_model=PasswordAuditReportResponse,
     status_code=status.HTTP_200_OK,
+    # Manual multipart parsing requires an explicit schema for Swagger's file picker.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["files"],
+                        "properties": {
+                            "files": {
+                                "type": "array",
+                                "items": {"type": "string", "format": "binary"},
+                                "description": (
+                                    "Source files to inspect (up to ten files)."
+                                ),
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
 )
 async def create_password_audit_report(
     request: Request,
