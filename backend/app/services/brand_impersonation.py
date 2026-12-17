@@ -98,7 +98,8 @@ def detect_brand_impersonation(
         return []
 
     labels = normalized.split(".")
-    comparable_labels = [_to_comparable_label(label, targeted_ascii=True) for label in labels]
+    comparable_labels = [_to_comparable_label(label) for label in labels]
+    targeted_labels = [_to_comparable_label(label, targeted_ascii=True) for label in labels]
     findings: list[dict[str, str | float | None]] = []
 
     # Inspect the decoded path only when the supplied URL belongs to this host.
@@ -144,8 +145,8 @@ def detect_brand_impersonation(
         # Compare each DNS label against the brand using edit distance 1–2.
         if not matched and len(brand_label) > 4:
             best: tuple[int, str] | None = None
-            for original_label, comparable_label in zip(labels, comparable_labels):
-                if comparable_label == brand_label or brand_label in comparable_label:
+            for original_label, comparable_label in zip(labels, targeted_labels):
+                if comparable_label == brand_label and original_label == brand_label or brand_label in comparable_label and comparable_label != brand_label:
                     continue
                 distance = _levenshtein_distance(comparable_label, brand_label)
                 if distance in {1, 2} and (best is None or distance < best[0]):
