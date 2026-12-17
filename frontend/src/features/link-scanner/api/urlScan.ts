@@ -30,6 +30,10 @@ export type SecurityReportResponse = {
     | "few_or_no_indicators"
     | "inconclusive";
   deducted_points: number;
+  inspection_coverage: "complete" | "partial" | "limited";
+  completed_checks: number;
+  total_checks: number;
+  unavailable_checks: Array<"threat_intelligence" | "domain_registration" | "website_content">;
   url: string;
   findings: PhishingFinding[];
   severity_counts: { low: number; medium: number; high: number };
