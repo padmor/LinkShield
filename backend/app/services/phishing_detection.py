@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from app.services.domain_inspection import inspect_domain
 from app.services.https_inspection import inspect_https
 from app.services.brand_impersonation import detect_brand_impersonation
+from app.services.rdap_lookup import lookup_domain_age
 from app.services.threat_intelligence.service import check_url as check_threat_intelligence
 from app.services.url_submission import normalize_submitted_url
 
@@ -200,6 +201,55 @@ def _inspect_threat_intelligence(result: dict[str, object]) -> list[dict[str, st
     ]
 
 
+# Public suffixes with multiple labels that are common in supported markets.
+# Unknown multi-label suffixes are not guessed; RDAP is skipped for those hosts.
+_MULTI_LABEL_SUFFIXES = {
+    "ac.uk", "co.uk", "gov.uk", "org.uk", "com.au", "net.au", "org.au",
+    "co.nz", "com.sg", "com.in", "co.in", "co.jp", "com.br", "com.cn",
+    "co.za", "com.gh", "edu.gh", "gov.gh", "org.gh",
+}
+
+
+def _registered_domain(hostname: str) -> str | None:
+    """Conservatively derive an eTLD+1 for common public suffix structures."""
+    try:
+        ipaddress.ip_address(hostname)
+        return None
+    except ValueError:
+        pass
+    labels = hostname.lower().rstrip(".").split(".")
+    if len(labels) < 2:
+        return None
+    suffix = ".".join(labels[-2:])
+    if suffix in _MULTI_LABEL_SUFFIXES:
+        return ".".join(labels[-3:]) if len(labels) >= 3 else None
+    return ".".join(labels[-2:])
+
+
+def _inspect_domain_age(domain: str) -> tuple[str, list[dict[str, str]]]:
+    """Convert RDAP registration age into a cautious phishing indicator."""
+    result = lookup_domain_age(domain)
+    status = str(result.get("status", "unavailable"))
+    if status != "available":
+        return "unavailable", []
+    severity = result.get("severity")
+    if severity not in {"high", "medium"}:
+        return "available", []
+    age_days = result.get("age_days")
+    description = (
+        "The domain was registered very recently. New domains can be legitimate, "
+        "so this is a supporting signal rather than proof of phishing."
+    )
+    return "available", [
+        _finding(
+            "domain_age",
+            str(severity),
+            description,
+            f"Registered domain: {domain}; age: {age_days} days.",
+        )
+    ]
+
+
 def detect_phishing(url: str) -> dict[str, object]:
     """Assess URL, threat-intelligence, DNS, and TLS evidence.
 
@@ -213,6 +263,16 @@ def detect_phishing(url: str) -> dict[str, object]:
 
     findings = _inspect_url_patterns(normalized_url, parsed)
     findings.extend(_inspect_hostname(hostname))
+
+    # RDAP is an optional corroborating signal; unsupported TLDs degrade gracefully.
+    registered_domain = _registered_domain(hostname)
+    domain_registration_status = "unavailable"
+    if registered_domain is not None:
+        try:
+            domain_registration_status, age_findings = _inspect_domain_age(registered_domain)
+            findings.extend(age_findings)
+        except Exception:
+            domain_registration_status = "unavailable"
 
     # Offline brand analysis runs even when DNS, TLS, or threat intelligence is unavailable.
     for brand_match in detect_brand_impersonation(hostname):
@@ -262,8 +322,7 @@ def detect_phishing(url: str) -> dict[str, object]:
         status = "suspicious"
         risk_level = {1: "low", 2: "medium", 3: "high"}[highest_severity]
     elif (
-        threat_status == "unavailable"
-        or domain_result is None
+        domain_result is None
         or tls_result is None
         or not any(
             isinstance(domain_result.get("records", {}).get(record_type), dict)
@@ -286,6 +345,7 @@ def detect_phishing(url: str) -> dict[str, object]:
         "url": normalized_url,
         "findings": findings,
         "threat_intelligence_status": threat_status,
+        "domain_registration_status": domain_registration_status,
         "message": (
             "Phishing indicator inspection completed. Automated findings are "
             "informational and cannot guarantee that a website is safe."
