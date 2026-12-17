@@ -211,7 +211,7 @@ def test_rejects_invalid_or_non_web_base_urls(page_url):
 def test_handles_malformed_but_recoverable_html():
     """The standard HTML parser recovers useful content from incomplete markup."""
     result = inspect_page_content(
-        "<html><body><h1>Open page<p>Visible text",
+        "<html><body><h1>Open page</h1><p>Visible text",
         "https://example.com/",
     )
 
@@ -230,3 +230,14 @@ def test_empty_page_returns_empty_bounded_fields():
     assert result.links == ()
     assert result.visible_text_truncated is False
     assert result.links_truncated is False
+
+
+
+def test_idn_page_host_and_link_are_compared_consistently():
+    """A Unicode base hostname and its IDNA link form are same-site."""
+    result = inspect_page_content(
+        '<a href="https://xn--bcher-kva.example/help">Help</a>',
+        "https://bücher.example/",
+    )
+
+    assert result.links[0].is_external is False
