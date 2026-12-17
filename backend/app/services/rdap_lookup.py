@@ -6,12 +6,13 @@ are GET-only, HTTPS-only, non-redirecting, size-bounded, and time-bounded.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import http.client
 from functools import lru_cache
 import ipaddress
 import socket
+import ssl
 from urllib.parse import quote, urlsplit
 
-import httpx
 
 _IANA_BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json"
 _TIMEOUT_SECONDS = 3.0
@@ -24,8 +25,22 @@ class RDAPLookupError(ValueError):
     """Raised internally when authoritative registration data is unavailable."""
 
 
-def _safe_https_url(value: str) -> str:
-    """Validate an HTTPS RDAP endpoint and reject non-public DNS answers."""
+def _resolve_public_addresses(host: str) -> list[str]:
+    """Resolve an RDAP host once and reject every non-public DNS answer."""
+    try:
+        answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise RDAPLookupError("RDAP endpoint DNS lookup failed.") from exc
+    addresses = list(dict.fromkeys(answer[4][0] for answer in answers))
+    if not addresses or any(
+        not ipaddress.ip_address(address).is_global for address in addresses
+    ):
+        raise RDAPLookupError("RDAP endpoint has a non-public DNS answer.")
+    return addresses
+
+
+def _safe_https_url(value: str) -> tuple[str, str, str]:
+    """Validate an HTTPS endpoint and return its host, path, and query."""
     parsed = urlsplit(value)
     if (
         parsed.scheme != "https" or not parsed.hostname
@@ -33,7 +48,6 @@ def _safe_https_url(value: str) -> str:
         or parsed.port not in (None, 443) or parsed.fragment
     ):
         raise RDAPLookupError("RDAP endpoint is not an approved HTTPS URL.")
-
     host = parsed.hostname.rstrip(".").lower()
     try:
         address = ipaddress.ip_address(host)
@@ -43,40 +57,78 @@ def _safe_https_url(value: str) -> str:
         if not address.is_global:
             raise RDAPLookupError("RDAP endpoint is not public.")
     else:
+        _resolve_public_addresses(host)
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    return host, path, ""
+
+
+class _PinnedRDAPConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to an already validated public IP address."""
+
+    def __init__(self, host: str, address: str):
+        super().__init__(host, port=443, timeout=_TIMEOUT_SECONDS, context=ssl.create_default_context())
+        self.address = address
+
+    def connect(self) -> None:
+        raw_socket = socket.create_connection((self.address, 443), timeout=_TIMEOUT_SECONDS)
+        raw_socket.settimeout(_TIMEOUT_SECONDS)
         try:
-            answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-        except OSError as exc:
-            raise RDAPLookupError("RDAP endpoint DNS lookup failed.") from exc
-        if not answers or any(
-            not ipaddress.ip_address(answer[4][0]).is_global for answer in answers
-        ):
-            raise RDAPLookupError("RDAP endpoint has a non-public DNS answer.")
-    return value
+            self.sock = self._context.wrap_socket(raw_socket, server_hostname=self.host)
+        except Exception:
+            raw_socket.close()
+            raise
 
 
 def _get_bounded_json(url: str, max_bytes: int) -> dict:
-    """Read a JSON response incrementally and stop at the configured byte cap."""
-    try:
-        with httpx.stream(
-            "GET",
-            url,
-            timeout=_TIMEOUT_SECONDS,
-            follow_redirects=False,
-            headers={"Accept": "application/rdap+json, application/json"},
-        ) as response:
-            if response.status_code != 200:
+    """GET JSON over a pinned TLS socket and stop reading at the byte cap."""
+    host, path, _ = _safe_https_url(url)
+    addresses = (
+        [host] if _is_public_ip_literal(host) else _resolve_public_addresses(host)
+    )
+    last_error: Exception | None = None
+    for address in addresses:
+        connection = _PinnedRDAPConnection(host, address)
+        try:
+            connection.request(
+                "GET",
+                path,
+                headers={
+                    "Accept": "application/rdap+json, application/json",
+                    "Accept-Encoding": "identity",
+                    "Connection": "close",
+                    "User-Agent": "LinkShield-RDAP/1.0",
+                },
+            )
+            response = connection.getresponse()
+            if response.status != 200:
                 raise RDAPLookupError("RDAP provider returned an unavailable status.")
-            body = bytearray()
-            for chunk in response.iter_bytes():
-                body.extend(chunk)
-                if len(body) > max_bytes:
-                    raise RDAPLookupError("RDAP response exceeds the size limit.")
-        payload = httpx.Response(200, content=bytes(body)).json()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise RDAPLookupError("RDAP provider response is unavailable.") from exc
-    if not isinstance(payload, dict):
-        raise RDAPLookupError("RDAP response format is invalid.")
-    return payload
+            encoding = response.getheader("Content-Encoding", "identity").lower()
+            if encoding not in {"", "identity"}:
+                raise RDAPLookupError("Compressed RDAP responses are not supported.")
+            body = response.read(max_bytes + 1)
+            if len(body) > max_bytes:
+                raise RDAPLookupError("RDAP response exceeds the size limit.")
+            payload = json.loads(body.decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise RDAPLookupError("RDAP response format is invalid.")
+            return payload
+        except RDAPLookupError:
+            raise
+        except (OSError, ssl.SSLError, http.client.HTTPException, TimeoutError, ValueError) as exc:
+            last_error = exc
+        finally:
+            connection.close()
+    raise RDAPLookupError("RDAP provider response is unavailable.") from last_error
+
+
+def _is_public_ip_literal(host: str) -> bool:
+    """Identify an IP-literal RDAP endpoint that has already passed validation."""
+    try:
+        return ipaddress.ip_address(host).is_global
+    except ValueError:
+        return False
 
 
 @lru_cache(maxsize=1)
@@ -103,7 +155,8 @@ def _find_rdap_base(domain: str) -> str:
         if tld in suffixes and isinstance(servers, list):
             for server in servers:
                 if isinstance(server, str) and server.startswith("https://"):
-                    return _safe_https_url(server)
+                    _safe_https_url(server)
+                    return server
     raise RDAPLookupError("This top-level domain has no supported RDAP service.")
 
 
