@@ -15,6 +15,7 @@ type ScanStatePanelProps = {
   website?: string;
   riskScore?: number | null;
   riskLevel?: "low" | "moderate" | "high" | "critical" | "unknown";
+  scoreConfidence?: "low" | "medium" | "high" | "unknown";
   errorMessage?: string;
   inspectionNotice?: string;
 };
@@ -80,7 +81,8 @@ function getRiskContent(riskLevel: ScanStatePanelProps["riskLevel"]) {
 }
 
 export function ScanStatePanel({
-  state, website, riskScore, riskLevel, errorMessage, inspectionNotice,
+  state, website, riskScore, riskLevel, scoreConfidence,
+  errorMessage, inspectionNotice,
 }: ScanStatePanelProps) {
   if (state === "loading") {
     return (
@@ -131,9 +133,16 @@ export function ScanStatePanel({
       <p className="mt-2 text-sm text-slate-700 sm:text-base">{content.message}</p>
       {inspectionNotice && <p className="mt-2 text-sm font-medium text-amber-900">{inspectionNotice}</p>}
       {typeof riskScore === "number" && (
-        <p className={`mx-auto mt-4 inline-flex rounded-lg px-4 py-2 text-lg font-semibold tabular-nums ${toneClasses.score}`}>
-          Risk index: {riskScore} / 100
-        </p>
+        <>
+          <p className={`mx-auto mt-4 inline-flex rounded-lg px-4 py-2 text-lg font-semibold tabular-nums ${toneClasses.score}`}>
+            Risk index: {riskScore} / 100
+          </p>
+          {scoreConfidence && scoreConfidence !== "unknown" && (
+            <p className="mt-2 text-sm text-slate-700">
+              Assessment confidence: {scoreConfidence}
+            </p>
+          )}
+        </>
       )}
       {website && (
         <p className="mt-4 break-all text-sm text-slate-700">

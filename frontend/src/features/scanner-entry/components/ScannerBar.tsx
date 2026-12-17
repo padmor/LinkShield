@@ -134,6 +134,7 @@ export function ScannerBar() {
       ? scanResult?.report.risk_score
       : undefined;
   const visibleRiskLevel = scanResult?.report.risk_level;
+  const visibleScoreConfidence = scanResult?.report.score_confidence;
   const hasIncompleteSupportingChecks = Boolean(
     scanResult && (
       scanResult.inspectionWarnings.length > 0 ||
@@ -235,6 +236,7 @@ export function ScannerBar() {
             website={checkType === "link" ? websiteUrl || undefined : undefined}
             riskScore={visibleRiskScore}
             riskLevel={visibleRiskLevel}
+            scoreConfidence={visibleScoreConfidence}
             errorMessage={errorMessage}
             inspectionNotice={inspectionNotice}
           />
