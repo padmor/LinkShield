@@ -1,52 +1,59 @@
-"""Calculate an explainable security score from existing phishing findings.
+"""Calculate risk from findings and report inspection coverage separately.
 
-The score summarizes observed indicators and inspection coverage; it is not a
-guarantee that a site is safe. Inconclusive inspections receive no score.
+A missing optional check is not evidence of danger and must not change the
+risk score. Inconclusive core inspections remain unscored.
 """
 
 from typing import Any
 
+# Keep the approved deductions tied to observed finding severity.
+_SEVERITY_DEDUCTIONS = {"low": 5, "medium": 15, "high": 30}
 
-# Deduct more points for indicators with greater potential security impact.
-_SEVERITY_DEDUCTIONS = {
-    "low": 5,
-    "medium": 15,
-    "high": 30,
-}
+# These optional checks affect how complete the assessment is, not its risk score.
+_CHECKS = (
+    ("threat_intelligence_status", {"match", "no_match"}, "threat_intelligence"),
+    ("domain_registration_status", {"available"}, "domain_registration"),
+    ("static_page_inspection_status", {"available"}, "website_content"),
+)
 
-# A clean result earns a higher score only when each independent provider check
-# completed. Missing evidence limits the maximum score instead of implying safety.
-_REQUIRED_CLEAN_CHECKS = {
-    "threat_intelligence_status": "no_match",
-    "domain_registration_status": "available",
-    "static_page_inspection_status": "available",
-}
-_COVERAGE_SCORE_CAPS = {
-    0: 40,
-    1: 60,
-    2: 80,
-    3: 100,
-}
+
+def _inspection_coverage(result: dict[str, Any]) -> dict[str, Any]:
+    """Summarize optional check completion without treating gaps as risk."""
+    unavailable = [
+        public_name
+        for field_name, completed_values, public_name in _CHECKS
+        if result.get(field_name) not in completed_values
+    ]
+    completed = len(_CHECKS) - len(unavailable)
+    coverage = "complete" if completed == len(_CHECKS) else (
+        "partial" if completed else "limited"
+    )
+    return {
+        "inspection_coverage": coverage,
+        "completed_checks": completed,
+        "total_checks": len(_CHECKS),
+        "unavailable_checks": unavailable,
+    }
 
 
 def calculate_security_score(
     phishing_result: dict[str, Any],
-) -> dict[str, int | str | None]:
-    """Return a bounded score that accounts for findings and clean-scan coverage.
+) -> dict[str, Any]:
+    """Return an evidence-based risk score plus separate coverage metadata.
 
-    Each reported finding contributes one deduction. A result with no findings
-    is capped according to the number of independent checks that completed.
-    An inconclusive inspection returns None because it lacks core evidence.
+    Finding severity determines deductions. Optional provider availability is
+    reported separately. An inconclusive core inspection receives no score.
     """
-    # Do not manufacture confidence when the underlying inspection was inconclusive.
+    coverage = _inspection_coverage(phishing_result)
+
     if phishing_result.get("status") == "inconclusive":
         return {
             "score": None,
             "assessment": "inconclusive",
             "deducted_points": 0,
+            **coverage,
         }
 
-    # Read only the findings already produced by phishing detection; do not rescan.
     findings = phishing_result.get("findings", [])
     if not isinstance(findings, list):
         findings = []
@@ -58,15 +65,7 @@ def calculate_security_score(
     )
     score = max(0, 100 - deducted_points)
 
-    # A no-finding result is only as strong as its completed independent checks.
-    if phishing_result.get("status") == "no_obvious_threat" and not findings:
-        completed_checks = sum(
-            phishing_result.get(check_name) == expected_status
-            for check_name, expected_status in _REQUIRED_CLEAN_CHECKS.items()
-        )
-        score = min(score, _COVERAGE_SCORE_CAPS[completed_checks])
-
-    # Keep assessment bands explicit so reports can explain how a score reads.
+    # Assessment bands describe observed risk only, never inspection confidence.
     if score < 40:
         assessment = "high_risk"
     elif score < 70:
@@ -80,4 +79,5 @@ def calculate_security_score(
         "score": score,
         "assessment": assessment,
         "deducted_points": deducted_points,
+        **coverage,
     }
