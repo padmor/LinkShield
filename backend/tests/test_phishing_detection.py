@@ -335,3 +335,37 @@ def test_detect_phishing_includes_brand_claim_in_url_path(monkeypatch):
     ]
     assert path_findings
     assert path_findings[0]["severity"] == "low"
+
+
+def test_detect_phishing_keeps_high_severity_findings_before_report_limit(monkeypatch):
+    """A large number of weak findings must not hide a confirmed threat match."""
+    monkeypatch.setattr(
+        service,
+        "_inspect_url_patterns",
+        lambda url, parsed: [
+            {
+                "category": "url_pattern",
+                "severity": "low",
+                "description": "A low priority indicator.",
+                "evidence": f"weak indicator {index}",
+            }
+            for index in range(25)
+        ],
+    )
+    monkeypatch.setattr(service, "_inspect_hostname", lambda hostname: [])
+    monkeypatch.setattr(service, "detect_brand_impersonation", lambda *args: [])
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+    monkeypatch.setattr(
+        service,
+        "check_threat_intelligence",
+        lambda url: {"status": "match", "source": "PhishTank"},
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert len(result["findings"]) == service._MAX_REPORTED_FINDINGS
+    assert result["findings"][0]["category"] == "threat_intelligence"
+    assert result["findings"][0]["severity"] == "high"
+    assert result["status"] == "suspicious"
+    assert result["risk_level"] == "high"
