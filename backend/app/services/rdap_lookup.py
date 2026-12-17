@@ -54,26 +54,39 @@ def _safe_https_url(value: str) -> str:
     return value
 
 
+def _get_bounded_json(url: str, max_bytes: int) -> dict:
+    """Read a JSON response incrementally and stop at the configured byte cap."""
+    try:
+        with httpx.stream(
+            "GET",
+            url,
+            timeout=_TIMEOUT_SECONDS,
+            follow_redirects=False,
+            headers={"Accept": "application/rdap+json, application/json"},
+        ) as response:
+            if response.status_code != 200:
+                raise RDAPLookupError("RDAP provider returned an unavailable status.")
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    raise RDAPLookupError("RDAP response exceeds the size limit.")
+        payload = httpx.Response(200, content=bytes(body)).json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RDAPLookupError("RDAP provider response is unavailable.") from exc
+    if not isinstance(payload, dict):
+        raise RDAPLookupError("RDAP response format is invalid.")
+    return payload
+
+
 @lru_cache(maxsize=1)
 def _load_bootstrap_cached(cache_key: int = 0) -> dict:
     """Fetch and cache IANA's authoritative TLD-to-RDAP mapping for one day."""
     del cache_key
-    try:
-        response = httpx.get(
-            _IANA_BOOTSTRAP_URL,
-            timeout=_TIMEOUT_SECONDS,
-            follow_redirects=False,
-            headers={"Accept": "application/rdap+json, application/json"},
-        )
-        if response.status_code != 200 or len(response.content) > _MAX_BOOTSTRAP_BYTES:
-            raise RDAPLookupError("IANA RDAP bootstrap is unavailable.")
-        payload = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise RDAPLookupError("IANA RDAP bootstrap is unavailable.") from exc
-    if not isinstance(payload, dict) or not isinstance(payload.get("services"), list):
+    payload = _get_bounded_json(_IANA_BOOTSTRAP_URL, _MAX_BOOTSTRAP_BYTES)
+    if not isinstance(payload.get("services"), list):
         raise RDAPLookupError("IANA RDAP bootstrap format is invalid.")
     return payload
-
 
 def _find_rdap_base(domain: str) -> str:
     """Find the HTTPS server for a domain's TLD using IANA bootstrap data."""
@@ -128,17 +141,7 @@ def lookup_domain_age(registered_domain: str) -> dict[str, object]:
     try:
         base_url = _find_rdap_base(domain)
         endpoint = base_url.rstrip("/") + "/domain/" + quote(domain, safe=".-")
-        response = httpx.get(
-            endpoint,
-            timeout=_TIMEOUT_SECONDS,
-            follow_redirects=False,
-            headers={"Accept": "application/rdap+json, application/json"},
-        )
-        if response.status_code != 200 or len(response.content) > _MAX_RDAP_BYTES:
-            raise RDAPLookupError("RDAP registration data is unavailable.")
-        payload = response.json()
-        if not isinstance(payload, dict):
-            raise RDAPLookupError("RDAP response format is invalid.")
+        payload = _get_bounded_json(endpoint, _MAX_RDAP_BYTES)
         registered_at = _registration_date(payload)
         age_days = (datetime.now(timezone.utc) - registered_at).days
         if age_days < 0:
