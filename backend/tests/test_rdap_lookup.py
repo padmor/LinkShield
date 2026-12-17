@@ -1,4 +1,5 @@
 """Tests for bounded RDAP registration-age lookup."""
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -19,11 +20,15 @@ def _registration(days_old):
 def _mock_server(monkeypatch, days_old):
     monkeypatch.setattr(rdap_lookup, "_load_bootstrap_cached", lambda key=0: _bootstrap())
     monkeypatch.setattr(rdap_lookup, "_safe_https_url", lambda url: url)
-    def fake_get(url, **kwargs):
+    @contextmanager
+    def fake_stream(method, url, **kwargs):
+        assert method == "GET"
         assert kwargs["follow_redirects"] is False
         assert kwargs["timeout"] == 3.0
-        return httpx.Response(200, json=_registration(days_old), request=httpx.Request("GET", url))
-    monkeypatch.setattr(rdap_lookup.httpx, "get", fake_get)
+        yield httpx.Response(
+            200, json=_registration(days_old), request=httpx.Request("GET", url)
+        )
+    monkeypatch.setattr(rdap_lookup.httpx, "stream", fake_stream)
 
 
 def test_recent_registration_is_high_risk_signal(monkeypatch):
