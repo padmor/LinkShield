@@ -108,6 +108,7 @@ class _StaticPageParser(HTMLParser):
         self.page_url = page_url
         self.title_parts: list[str] = []
         self.description = ""
+        self.description_is_standard = False
         self.language: str | None = None
         self.headings: list[str] = []
         self.visible_parts: list[str] = []
@@ -141,14 +142,23 @@ class _StaticPageParser(HTMLParser):
             self.in_head = True
         elif tag == "title":
             self.in_title = True
-        elif tag == "meta" and not self.description:
+        elif tag == "meta":
             name = attributes.get("name", "").lower()
             property_name = attributes.get("property", "").lower()
-            if name == "description" or property_name == "og:description":
+            if name == "description":
+                # Prefer the standard description even if Open Graph appeared first.
                 self.description = _clean_text(
                     attributes.get("content", ""),
                     _MAX_DESCRIPTION_CHARS,
                 )
+                self.description_is_standard = bool(self.description)
+            elif property_name == "og:description" and not self.description_is_standard:
+                # Use Open Graph only as a fallback when no standard description exists.
+                if not self.description:
+                    self.description = _clean_text(
+                        attributes.get("content", ""),
+                        _MAX_DESCRIPTION_CHARS,
+                    )
         elif tag in _HEADING_ELEMENTS and not self.in_head:
             self.current_heading = []
         elif tag == "a" and not self.in_head:
