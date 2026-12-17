@@ -22,6 +22,9 @@ class PhishingFinding(BaseModel):
         "threat_intelligence",
         "brand_impersonation",
         "domain_age",
+        "credential_form",
+        "script_obfuscation",
+        "page_identity",
     ]
 
     # Severity describes this individual indicator, not an overall security score.
@@ -52,6 +55,9 @@ class PhishingDetectionResponse(BaseModel):
 
     # RDAP is optional; unsupported TLDs and provider outages remain non-fatal.
     domain_registration_status: Literal["available", "unavailable"] = "unavailable"
+
+    # Static HTML inspection can be unavailable without invalidating other checks.
+    static_page_inspection_status: Literal["available", "unavailable"] = "unavailable"
 
     # Remind clients that absence of indicators is not proof of safety.
     message: str = (

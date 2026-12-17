@@ -14,6 +14,7 @@ from app.services.domain_inspection import inspect_domain
 from app.services.https_inspection import inspect_https
 from app.services.brand_impersonation import detect_brand_impersonation
 from app.services.rdap_lookup import lookup_domain_age
+from app.services.static_page_security import inspect_public_page
 from app.services.threat_intelligence.service import check_url as check_threat_intelligence
 from app.services.url_submission import normalize_submitted_url
 
@@ -312,6 +313,23 @@ def detect_phishing(url: str) -> dict[str, object]:
         threat_status = "unavailable"
     findings.extend(_inspect_threat_intelligence(threat_result))
 
+    # Static HTML inspection reuses the pinned fetcher. It never executes scripts,
+    # follows extracted links, or submits forms. Failure is missing evidence only.
+    has_page_corroboration = bool(brand_matches) or domain_registration_status == "available" and any(
+        item.get("category") == "domain_age" for item in findings
+    )
+    page_inspection_status = "unavailable"
+    try:
+        page_inspection = inspect_public_page(
+            normalized_url,
+            corroborated_domain=has_page_corroboration,
+        )
+        page_inspection_status = page_inspection.status
+        findings.extend(page_inspection.findings)
+    except Exception:
+        # Static page inspection is optional and must not crash a URL assessment.
+        page_inspection_status = "unavailable"
+
     # Keep the response bounded even if a DNS provider returns many findings.
     findings = findings[:_MAX_REPORTED_FINDINGS]
 
@@ -349,6 +367,7 @@ def detect_phishing(url: str) -> dict[str, object]:
         "findings": findings,
         "threat_intelligence_status": threat_status,
         "domain_registration_status": domain_registration_status,
+        "static_page_inspection_status": page_inspection_status,
         "message": (
             "Phishing indicator inspection completed. Automated findings are "
             "informational and cannot guarantee that a website is safe."

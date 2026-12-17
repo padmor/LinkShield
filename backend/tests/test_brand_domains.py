@@ -16,6 +16,9 @@ from app.services.brand_domains import (
         ("apple.com", "Apple", "apple.com"),
         ("paypal.com", "PayPal", "paypal.com"),
         ("instagram.com", "Instagram", "instagram.com"),
+        ("www.gcbbank.com.gh", "GCB Bank", "gcbbank.com.gh"),
+        ("online.fidelitybank.com.gh", "Fidelity Bank Ghana", "fidelitybank.com.gh"),
+        ("ghana.accessbankplc.com", "Access Bank Ghana", "accessbankplc.com"),
     ],
 )
 def test_finds_known_official_domains(hostname, expected_name, expected_domain):

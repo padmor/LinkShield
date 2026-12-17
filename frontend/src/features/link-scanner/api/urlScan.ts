@@ -11,7 +11,10 @@ export type PhishingFinding = {
     | "https"
     | "threat_intelligence"
     | "brand_impersonation"
-    | "domain_age";
+    | "domain_age"
+    | "credential_form"
+    | "script_obfuscation"
+    | "page_identity";
   severity: "low" | "medium" | "high";
   description: string;
   evidence: string;

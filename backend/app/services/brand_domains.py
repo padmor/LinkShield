@@ -30,6 +30,31 @@ _BRAND_DOMAINS = (
     BrandDomain("WhatsApp", "whatsapp.com"),
     BrandDomain("Netflix", "netflix.com"),
     BrandDomain("LinkedIn", "linkedin.com"),
+    # Ghanaian banks listed by the Bank of Ghana; review these references when
+    # the regulator updates its published institution directory.
+    BrandDomain("Absa Bank Ghana", "absa.com.gh"),
+    BrandDomain("Access Bank Ghana", "accessbankplc.com"),
+    BrandDomain("Agricultural Development Bank", "agricbank.com"),
+    BrandDomain("Bank of Africa Ghana", "boaghana.com"),
+    BrandDomain("CalBank", "calbank.net"),
+    BrandDomain("Consolidated Bank Ghana", "cbg.com.gh"),
+    BrandDomain("Ecobank", "ecobank.com"),
+    BrandDomain("Fidelity Bank Ghana", "fidelitybank.com.gh"),
+    BrandDomain("First Atlantic Bank", "firstatlanticbank.com.gh"),
+    BrandDomain("FBN Bank Ghana", "fbnbankghana.com"),
+    BrandDomain("First National Bank Ghana", "firstnationalbank.com.gh"),
+    BrandDomain("GCB Bank", "gcbbank.com.gh"),
+    BrandDomain("Guaranty Trust Bank Ghana", "gtbghana.com"),
+    BrandDomain("National Investment Bank Ghana", "nib-ghana.com"),
+    BrandDomain("OmniBSIC Bank", "omnibsic.com.gh"),
+    BrandDomain("Prudential Bank Ghana", "prudentialbank.com.gh"),
+    BrandDomain("Republic Bank Ghana", "republicghana.com"),
+    BrandDomain("Societe Generale Ghana", "societegenerale.com.gh"),
+    BrandDomain("Stanbic Bank Ghana", "stanbicbank.com.gh"),
+    BrandDomain("Standard Chartered", "sc.com"),
+    BrandDomain("United Bank for Africa", "ubagroup.com"),
+    BrandDomain("Universal Merchant Bank", "myumbbank.com"),
+    BrandDomain("Zenith Bank Ghana", "zenithbank.com.gh"),
 )
 
 

@@ -21,6 +21,18 @@ def mock_rdap_lookup(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def mock_static_page_inspection(monkeypatch):
+    """Keep page fetching offline in the existing unit-test suite."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        service,
+        "inspect_public_page",
+        lambda *args, **kwargs: SimpleNamespace(status="unavailable", findings=()),
+    )
+
+
+@pytest.fixture(autouse=True)
 def mock_threat_intelligence(monkeypatch):
     """Keep existing detector tests deterministic unless a case overrides it."""
     monkeypatch.setattr(
