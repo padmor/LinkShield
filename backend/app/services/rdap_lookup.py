@@ -56,8 +56,6 @@ def _safe_https_url(value: str) -> tuple[str, str, str]:
     if address is not None:
         if not address.is_global:
             raise RDAPLookupError("RDAP endpoint is not public.")
-    else:
-        _resolve_public_addresses(host)
     path = parsed.path or "/"
     if parsed.query:
         path += "?" + parsed.query
