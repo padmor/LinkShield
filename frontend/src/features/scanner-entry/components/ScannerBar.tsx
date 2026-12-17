@@ -192,6 +192,12 @@ export function ScannerBar() {
   };
 
   const visibleScore = checkType === "link" ? scanResult?.report.score : undefined;
+  const inspectionNotice =
+    checkType !== "link" || !scanResult || scanResult.report.inspection_coverage === "complete"
+      ? undefined
+      : scanResult.report.inspection_coverage === "limited"
+        ? "Several checks could not be completed. Treat this result as incomplete."
+        : "Some checks could not be completed. This score reflects the warning signs found in completed checks.";
 
   return (
     <div className="w-full">
@@ -327,6 +333,7 @@ export function ScannerBar() {
             website={checkType === "link" ? websiteUrl || undefined : undefined}
             score={visibleScore}
             errorMessage={errorMessage}
+            inspectionNotice={inspectionNotice}
           />
         </div>
       )}
