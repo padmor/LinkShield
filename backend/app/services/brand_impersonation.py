@@ -115,18 +115,30 @@ def detect_brand_impersonation(hostname: str) -> list[dict[str, str | float | No
         else:
             # Exact brand label on an unrelated domain can be used to mislead.
             if brand_label in comparable_labels[:-1]:
+                matching_index = comparable_labels[:-1].index(brand_label)
+                original_label = labels[matching_index]
+                is_unicode_lookalike = original_label.startswith("xn--")
                 findings.append(
                     _finding(
                         brand_name=brand.name,
                         official_domain=brand.official_domain,
                         suspicious_domain=normalized,
-                        match_type="brand_name_in_untrusted_hostname",
+                        match_type=(
+                            "lookalike_domain_label"
+                            if is_unicode_lookalike
+                            else "brand_name_in_untrusted_hostname"
+                        ),
                         severity="medium",
-                        confidence="high",
+                        confidence="medium" if is_unicode_lookalike else "high",
                         evidence=(
-                            f"The hostname contains the exact brand label "
-                            f"{brand_label!r}, but is not under "
-                            f"{brand.official_domain}."
+                            f"The hostname contains a Unicode lookalike of "
+                            f"{brand.name}'s brand label."
+                            if is_unicode_lookalike
+                            else (
+                                f"The hostname contains the exact brand label "
+                                f"{brand_label!r}, but is not under "
+                                f"{brand.official_domain}."
+                            )
                         ),
                     )
                 )
