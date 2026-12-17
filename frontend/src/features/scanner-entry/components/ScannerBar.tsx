@@ -1,15 +1,11 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-
 import {
   ScanStatePanel,
   type ScanPanelState,
 } from "@/features/scanner-entry/components/ScanStatePanel";
-import {
-  scanUrl,
-  type LinkScanResponse,
-} from "@/features/link-scanner/api/urlScan";
+import { scanUrl, type LinkScanResponse } from "@/features/link-scanner/api/urlScan";
 import {
   scanPasswordFiles,
   type PasswordAuditReport,
@@ -24,36 +20,29 @@ export function ScannerBar() {
   const [isScanning, setIsScanning] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [scanResult, setScanResult] = useState<LinkScanResponse | null>(null);
-  const [passwordReport, setPasswordReport] = useState<PasswordAuditReport | null>(null);
 
-  // Clear old output whenever the user changes the selected input.
   const clearPreviousResult = () => {
     setPanelState(null);
     setErrorMessage(undefined);
     setScanResult(null);
-    setPasswordReport(null);
   };
 
-  // Read a URL from the clipboard and place it in the scanner input.
   const pasteFromClipboard = async () => {
     try {
       const clipboardText = await navigator.clipboard.readText();
-
       if (!clipboardText.trim()) {
         setPasteMessage("Your clipboard is empty.");
         return;
       }
-
       setWebsiteUrl(clipboardText.trim());
       clearPreviousResult();
       setPasteMessage("URL pasted.");
     } catch {
-      // Clipboard access can be blocked by browser permissions or an insecure context.
       setPasteMessage("Clipboard access unavailable. Paste the URL manually.");
     }
   };
 
-  // Preserve confirmed danger first, then findings, then inspection completeness.
+  // The report's risk level is authoritative; optional checks do not change it.
   const getLinkPanelState = (result: LinkScanResponse): ScanPanelState => {
     const report = result.report;
     const certificateStatus = result.https?.certificate?.status;
@@ -67,48 +56,30 @@ export function ScannerBar() {
     if (
       hasUnsafeAddress ||
       hasBlockedRedirect ||
-      ["expired", "hostname_mismatch", "untrusted", "not_yet_valid"].includes(
-        certificateStatus ?? "",
-      )
-    ) {
-      return "dangerous";
-    }
+      ["expired", "hostname_mismatch", "untrusted", "not_yet_valid"].includes(certificateStatus ?? "")
+    ) return "dangerous";
 
-    // A serious finding must never be hidden by an unrelated incomplete check.
-    if (report.status === "suspicious") {
-      return report.severity_counts.high > 0 ? "dangerous" : "warning";
-    }
-
-    // No score is available when the core phishing inspection is inconclusive.
-    if (report.status === "inconclusive") {
-      return "inconclusive";
-    }
-
-    // Missing optional checks affect coverage, not the security finding status.
-    // Confirmed threats are handled above and reported findings are handled by report.status.
+    if (report.status === "inconclusive" || report.risk_score === null) return "inconclusive";
+    if (report.risk_level === "critical" || report.risk_level === "high") return "dangerous";
+    if (report.risk_level === "moderate") return "warning";
     return "safe";
   };
 
-  // Display only safe finding metadata returned by the password-audit API.
   const getPasswordPanelState = (report: PasswordAuditReport): ScanPanelState => {
     if (report.findings.length === 0) return "password-safe";
     return report.severity_counts.high > 0 ? "password-danger" : "password-warning";
   };
 
-  // Store selected source files without reading their contents in the browser.
   const handleFileSelection = (event: ChangeEvent<HTMLInputElement>) => {
     setSelectedFiles(Array.from(event.target.files ?? []));
     setPasteMessage("");
     clearPreviousResult();
   };
 
-  // Submit either a URL or the selected audit files to its corresponding backend module.
   const handleScan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setErrorMessage(undefined);
     setScanResult(null);
-    setPasswordReport(null);
     setPasteMessage("");
 
     if (checkType === "password") {
@@ -117,122 +88,83 @@ export function ScannerBar() {
         setErrorMessage("Select at least one source file to audit.");
         return;
       }
-
       try {
         setIsScanning(true);
         setPanelState("loading");
-
         const report = await scanPasswordFiles(selectedFiles);
-        setPasswordReport(report);
         setPanelState(getPasswordPanelState(report));
       } catch (error) {
-        // The API client returns safe messages and does not expose uploaded content.
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "The password-audit service could not complete the scan.",
-        );
+        setErrorMessage(error instanceof Error ? error.message : "The password-audit service could not complete the scan.");
         setPanelState("failed");
       } finally {
         setIsScanning(false);
       }
-
       return;
     }
 
     const submittedUrl = websiteUrl.trim();
-
     if (!submittedUrl) {
       setPanelState("empty");
       return;
     }
 
     try {
-      const parsedUrl = new URL(
-        submittedUrl.includes("://") ? submittedUrl : `https://${submittedUrl}`,
-      );
-
-      if (
-        !["http:", "https:"].includes(parsedUrl.protocol) ||
-        !parsedUrl.hostname.includes(".")
-      ) {
+      const parsedUrl = new URL(submittedUrl.includes("://") ? submittedUrl : `https://${submittedUrl}`);
+      if (!["http:", "https:"].includes(parsedUrl.protocol) || !parsedUrl.hostname.includes(".")) {
         setPanelState("invalid-url");
         return;
       }
-
       setWebsiteUrl(parsedUrl.toString());
       setIsScanning(true);
       setPanelState("loading");
-
       const result = await scanUrl(parsedUrl.toString());
       setScanResult(result);
       setWebsiteUrl(result.report.url);
       setPanelState(getLinkPanelState(result));
     } catch (error) {
-      // Show safe API validation details when available, otherwise use a fallback.
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "The security service could not complete the scan.",
-      );
+      setErrorMessage(error instanceof Error ? error.message : "The security service could not complete the scan.");
       setPanelState("failed");
     } finally {
       setIsScanning(false);
     }
   };
 
-  // Do not display a numeric score when the core assessment itself is inconclusive.
-  const visibleScore =
+  const visibleRiskScore =
     checkType === "link" && panelState !== "inconclusive"
-      ? scanResult?.report.score
+      ? scanResult?.report.risk_score
       : undefined;
+  const visibleRiskLevel = scanResult?.report.risk_level;
   const hasIncompleteSupportingChecks = Boolean(
-    scanResult &&
-      (
-        scanResult.inspectionWarnings.length > 0 ||
-        !scanResult.https?.https_available ||
-        scanResult.https?.certificate?.status !== "valid" ||
-        !scanResult.redirects ||
-        scanResult.redirects.status !== "completed"
-      )
+    scanResult && (
+      scanResult.inspectionWarnings.length > 0 ||
+      !scanResult.https?.https_available ||
+      scanResult.https?.certificate?.status !== "valid" ||
+      !scanResult.redirects ||
+      scanResult.redirects.status !== "completed"
+    )
   );
-  const hasIncompleteInspection =
-    Boolean(scanResult) &&
-    (
-      scanResult?.report.inspection_coverage !== "complete" ||
-      hasIncompleteSupportingChecks
-    );
+  const hasIncompleteInspection = Boolean(scanResult) && (
+    scanResult?.report.inspection_coverage !== "complete" ||
+    hasIncompleteSupportingChecks
+  );
   const inspectionNotice =
     !hasIncompleteInspection || !scanResult
       ? undefined
       : scanResult.report.inspection_coverage === "limited"
         ? "Several checks could not be completed. Treat this result as incomplete."
-        : "Some checks could not be completed. This score reflects the warning signs found in completed checks.";
+        : "Some checks could not be completed. This lowers assessment confidence, not the risk index.";
 
   return (
     <div className="w-full">
-      <form
-        aria-label="Choose a security check"
-        className="flex w-full flex-col gap-3"
-        onSubmit={handleScan}
-      >
+      <form aria-label="Choose a security check" className="flex w-full flex-col gap-3" onSubmit={handleScan}>
         {checkType === "link" ? (
           <>
-            <label htmlFor="scanner-url" className="sr-only">
-              Website URL
-            </label>
+            <label htmlFor="scanner-url" className="sr-only">Website URL</label>
             <div className="w-full rounded-xl border border-slate-300 bg-white shadow-sm">
               <input
-                id="scanner-url"
-                name="url"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={websiteUrl}
-                disabled={isScanning}
+                id="scanner-url" name="url" type="text" inputMode="url"
+                autoComplete="url" autoCapitalize="none" autoCorrect="off"
+                spellCheck={false} value={websiteUrl} disabled={isScanning}
                 onChange={(event) => {
                   setWebsiteUrl(event.target.value);
                   setPasteMessage("");
@@ -245,28 +177,16 @@ export function ScannerBar() {
           </>
         ) : (
           <div className="rounded-xl border border-slate-300 bg-white p-4 shadow-sm sm:p-5">
-            <label
-              htmlFor="password-audit-files"
-              className="block text-sm font-semibold text-slate-900"
-            >
-              Select source files to audit
-            </label>
-            <p className="mt-1 text-sm text-slate-600">
-              Upload code files you are authorized to review. Password values and source contents are not shown in the report.
-            </p>
+            <label htmlFor="password-audit-files" className="block text-sm font-semibold text-slate-900">Select source files to audit</label>
+            <p className="mt-1 text-sm text-slate-600">Upload code files you are authorized to review. Password values and source contents are not shown in the report.</p>
             <input
-              id="password-audit-files"
-              name="files"
-              type="file"
-              multiple
-              disabled={isScanning}
-              onChange={handleFileSelection}
+              id="password-audit-files" name="files" type="file" multiple
+              disabled={isScanning} onChange={handleFileSelection}
               className="mt-4 block min-h-12 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 text-sm text-slate-700 file:mr-4 file:min-h-12 file:border-0 file:bg-slate-800 file:px-4 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             />
             {selectedFiles.length > 0 && (
               <p className="mt-3 text-sm text-slate-600" role="status" aria-live="polite">
-                {selectedFiles.length} file(s) selected:{" "}
-                {selectedFiles.map((file) => file.name).join(", ")}
+                {selectedFiles.length} file(s) selected: {selectedFiles.map((file) => file.name).join(", ")}
               </p>
             )}
           </div>
@@ -276,47 +196,24 @@ export function ScannerBar() {
           <div className="flex min-h-12 flex-1 gap-2">
             {checkType === "link" && (
               <button
-                type="button"
-                onClick={pasteFromClipboard}
-                disabled={isScanning}
-                aria-label="Paste from clipboard"
-                title="Paste from clipboard"
+                type="button" onClick={pasteFromClipboard} disabled={isScanning}
+                aria-label="Paste from clipboard" title="Paste from clipboard"
                 className="flex min-h-12 min-w-12 items-center justify-center rounded-lg bg-slate-800 text-white transition-colors hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {/* Clipboard icon keeps the paste action clear without adding a text label. */}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5"
-                >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
                   <rect x="8" y="4" width="12" height="16" rx="2" />
                   <path d="M16 4.5V3.8A1.8 1.8 0 0 0 14.2 2h-8A2.2 2.2 0 0 0 4 4.2v12A1.8 1.8 0 0 0 5.8 18H8" />
                   <path d="M12 12h4m-2-2v4" />
                 </svg>
               </button>
             )}
-
-            <button
-              type="submit"
-              disabled={isScanning}
-              className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
-            >
+            <button type="submit" disabled={isScanning} className="min-h-12 flex-1 rounded-lg bg-slate-800 px-6 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60">
               {isScanning ? "Scanning..." : checkType === "password" ? "Audit Files" : "Scan"}
             </button>
           </div>
-
-          <label htmlFor="scanner-type" className="sr-only">
-            Security check type
-          </label>
+          <label htmlFor="scanner-type" className="sr-only">Security check type</label>
           <select
-            id="scanner-type"
-            value={checkType}
-            disabled={isScanning}
+            id="scanner-type" value={checkType} disabled={isScanning}
             onChange={(event) => {
               setCheckType(event.target.value as "link" | "password");
               setPasteMessage("");
@@ -330,18 +227,14 @@ export function ScannerBar() {
         </div>
       </form>
 
-      {pasteMessage && (
-        <p className="mt-2 px-1 text-sm text-slate-600" role="status" aria-live="polite">
-          {pasteMessage}
-        </p>
-      )}
-
+      {pasteMessage && <p className="mt-2 px-1 text-sm text-slate-600" role="status" aria-live="polite">{pasteMessage}</p>}
       {panelState && (
         <div className="mt-4">
           <ScanStatePanel
             state={panelState}
             website={checkType === "link" ? websiteUrl || undefined : undefined}
-            score={visibleScore}
+            riskScore={visibleRiskScore}
+            riskLevel={visibleRiskLevel}
             errorMessage={errorMessage}
             inspectionNotice={inspectionNotice}
           />

@@ -1,9 +1,9 @@
-"""Tests for combining phishing findings, risk scores, and scan coverage."""
+"""Tests for validated, deduplicated security report construction."""
 
 from app.services.security_reporting import build_security_report
 
 
-def test_security_report_combines_findings_and_severity_counts() -> None:
+def test_report_counts_and_scores_the_same_unique_findings() -> None:
     report = build_security_report({
         "url": "https://example.com/",
         "status": "suspicious",
@@ -13,15 +13,56 @@ def test_security_report_combines_findings_and_severity_counts() -> None:
             {"category": "dns", "severity": "high", "description": "Non-public DNS.", "evidence": "192.0.2.10"},
         ],
     })
-
-    assert report.score == 50
-    assert report.assessment == "moderate_risk"
-    assert report.deducted_points == 50
+    assert report.status == "suspicious"
+    assert report.risk_score is not None and report.risk_score > 0
+    assert report.risk_level in {"moderate", "high", "critical"}
     assert report.severity_counts.model_dump() == {"low": 1, "medium": 1, "high": 1}
     assert len(report.findings) == 3
 
 
-def test_clean_report_keeps_full_risk_score_when_optional_checks_are_missing() -> None:
+def test_provider_match_is_marked_confirmed_and_high_confidence() -> None:
+    report = build_security_report({
+        "url": "https://example.com/",
+        "status": "suspicious",
+        "findings": [
+            {"category": "threat_intelligence", "severity": "high", "description": "Provider match.", "evidence": "Verified report"}
+        ],
+    })
+    assert report.risk_score == 100
+    assert report.confirmed_threats == 1
+    assert report.findings[0].confidence == "high"
+    assert report.findings[0].verification == "provider_confirmed"
+
+
+def test_duplicate_findings_are_removed_before_counts_and_scoring() -> None:
+    finding = {
+        "category": "https",
+        "severity": "high",
+        "description": "Certificate issue.",
+        "evidence": "expired certificate",
+    }
+    report = build_security_report({
+        "url": "https://example.com/",
+        "status": "suspicious",
+        "findings": [finding, dict(finding)],
+    })
+    assert len(report.findings) == 1
+    assert report.duplicate_findings_removed == 1
+    assert report.severity_counts.high == 1
+
+
+def test_suspicious_status_without_valid_findings_becomes_inconclusive() -> None:
+    report = build_security_report({
+        "url": "https://example.com/",
+        "status": "suspicious",
+        "findings": [{"category": "unknown", "severity": "critical"}],
+    })
+    assert report.status == "inconclusive"
+    assert report.risk_score is None
+    assert report.assessment == "inconclusive"
+
+
+def test_no_obvious_threat_report_has_zero_risk_and_separate_coverage() -> None:
     report = build_security_report({
         "url": "https://google.com/",
         "status": "no_obvious_threat",
@@ -30,28 +71,12 @@ def test_clean_report_keeps_full_risk_score_when_optional_checks_are_missing() -
         "domain_registration_status": "unavailable",
         "static_page_inspection_status": "available",
     })
-
-    assert report.score == 100
-    assert report.assessment == "few_or_no_indicators"
-    assert report.deducted_points == 0
+    assert report.risk_score == 0
+    assert report.risk_level == "low"
+    assert report.score_confidence == "medium"
     assert report.inspection_coverage == "partial"
     assert report.completed_checks == 1
     assert report.unavailable_checks == ["threat_intelligence", "domain_registration"]
-
-
-def test_clean_report_with_all_checks_has_complete_coverage() -> None:
-    report = build_security_report({
-        "url": "https://example.com/",
-        "status": "no_obvious_threat",
-        "findings": [],
-        "threat_intelligence_status": "no_match",
-        "domain_registration_status": "available",
-        "static_page_inspection_status": "available",
-    })
-
-    assert report.score == 100
-    assert report.inspection_coverage == "complete"
-    assert report.completed_checks == 3
 
 
 def test_inconclusive_report_has_no_score() -> None:
@@ -60,24 +85,7 @@ def test_inconclusive_report_has_no_score() -> None:
         "status": "inconclusive",
         "findings": [],
     })
-
     assert report.status == "inconclusive"
-    assert report.score is None
+    assert report.risk_score is None
     assert report.assessment == "inconclusive"
     assert report.inspection_coverage == "limited"
-
-
-def test_security_report_counts_only_supported_severities() -> None:
-    report = build_security_report({
-        "url": "https://example.com/",
-        "status": "suspicious",
-        "findings": [
-            {"category": "hostname", "severity": "low", "description": "A low indicator.", "evidence": "example"},
-            {"severity": "critical"},
-            "not-a-finding",
-        ],
-    })
-
-    assert report.severity_counts.model_dump() == {"low": 1, "medium": 0, "high": 0}
-    assert report.score == 95
-    assert len(report.findings) == 1

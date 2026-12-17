@@ -1,10 +1,7 @@
-"""Response models for combined LinkShield security scan reports.
-
-Risk scores summarize observed indicators. Coverage fields describe which
-optional checks completed; neither field guarantees that a website is safe.
-"""
+"""Response models for combined LinkShield security scan reports."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -20,23 +17,21 @@ class SeverityCounts(BaseModel):
 
 
 class SecurityReportResponse(BaseModel):
-    """Return one consistent, explainable report for a completed URL scan."""
+    """Return a risk index and explainable evidence for one URL scan."""
 
+    scan_id: UUID | None = None
     url: str
     status: Literal["suspicious", "no_obvious_threat", "inconclusive"]
 
-    # The score reflects observed findings, not the number of providers available.
-    score: int | None = Field(default=None, ge=0, le=100)
+    # Higher values mean stronger evidence of risk; this is not a probability.
+    risk_score: int | None = Field(default=None, ge=0, le=100)
+    risk_level: Literal["low", "moderate", "high", "critical", "unknown"]
     assessment: Literal[
-        "high_risk",
-        "moderate_risk",
-        "low_risk",
-        "few_or_no_indicators",
-        "inconclusive",
+        "low_risk", "moderate_risk", "high_risk", "critical_risk", "inconclusive"
     ]
-    deducted_points: int = Field(ge=0)
 
-    # Coverage is independent from risk and remains visible when checks are missing.
+    # Confidence and coverage describe evidence completeness, not danger.
+    score_confidence: Literal["low", "medium", "high", "unknown"] = "unknown"
     inspection_coverage: Literal["complete", "partial", "limited"] = "limited"
     completed_checks: int = Field(default=0, ge=0, le=3)
     total_checks: int = Field(default=3, ge=1, le=3)
@@ -44,10 +39,15 @@ class SecurityReportResponse(BaseModel):
         Literal["threat_intelligence", "domain_registration", "website_content"]
     ] = Field(default_factory=list)
 
+    confirmed_threats: int = Field(default=0, ge=0)
+    suspicious_indicators: int = Field(default=0, ge=0)
+    duplicate_findings_removed: int = Field(default=0, ge=0)
+    evidence_breakdown: dict[str, int] = Field(default_factory=dict)
+    scoring_model_version: str = "2.0"
+
     findings: list[PhishingFinding] = Field(default_factory=list)
     severity_counts: SeverityCounts = Field(default_factory=SeverityCounts)
-
     message: str = (
-        "This report summarizes observable security indicators. "
-        "No automated scan can guarantee that a website is safe."
+        "The risk index summarizes unique security evidence. It is not a "
+        "probability, and no automated scan can guarantee that a website is safe."
     )
