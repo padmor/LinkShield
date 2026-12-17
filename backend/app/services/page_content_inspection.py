@@ -151,8 +151,11 @@ class _StaticPageParser(HTMLParser):
                 )
         elif tag in _HEADING_ELEMENTS and not self.in_head:
             self.current_heading = []
-        elif tag == "a" and not self.in_head and len(self.links) < _MAX_LINK_COUNT:
-            self.current_link = {"href": attributes.get("href", ""), "text": ""}
+        elif tag == "a" and not self.in_head:
+            if len(self.links) < _MAX_LINK_COUNT:
+                self.current_link = {"href": attributes.get("href", ""), "text": ""}
+            else:
+                self.links_truncated = True
 
     def handle_endtag(self, tag: str) -> None:
         """Close extraction contexts and finalize bounded headings and links."""
