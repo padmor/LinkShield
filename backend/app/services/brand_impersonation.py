@@ -148,7 +148,13 @@ def detect_brand_impersonation(hostname: str) -> list[dict[str, str | float | No
             # that can be distorted by attacker-controlled subdomain prefixes.
             best_match: tuple[float, str] | None = None
             for original_label, comparable_label in zip(labels, comparable_labels):
-                if comparable_label == brand_label or len(comparable_label) < 4:
+                # Do not treat a brand embedded in a longer unrelated word
+                # (for example, "notgoogle") as a spelling imitation.
+                if (
+                    comparable_label == brand_label
+                    or brand_label in comparable_label
+                    or len(comparable_label) < 4
+                ):
                     continue
                 score = _similarity(comparable_label, brand_label)
                 if best_match is None or score > best_match[0]:
