@@ -283,3 +283,10 @@ def test_unsupported_domain_age_provider_does_not_make_scan_inconclusive(monkeyp
 
     assert result["domain_registration_status"] == "unavailable"
     assert result["status"] == "no_obvious_threat"
+
+def test_registered_domain_uses_public_suffix_boundaries():
+    """The bundled public suffix data selects the correct eTLD+1."""
+    assert service._registered_domain("login.accounts.example.co.uk") == "example.co.uk"
+    assert service._registered_domain("www.example.com") == "example.com"
+    assert service._registered_domain("ucc.edu.gh") == "ucc.edu.gh"
+    assert service._registered_domain("127.0.0.1") is None
