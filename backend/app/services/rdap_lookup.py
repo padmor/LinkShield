@@ -11,6 +11,10 @@ from functools import lru_cache
 import ipaddress
 import socket
 import ssl
+import time
+
+import dns.exception
+import dns.resolver
 from urllib.parse import quote, urlsplit
 
 
@@ -27,11 +31,22 @@ class RDAPLookupError(ValueError):
 
 def _resolve_public_addresses(host: str) -> list[str]:
     """Resolve an RDAP host once and reject every non-public DNS answer."""
-    try:
-        answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except OSError as exc:
-        raise RDAPLookupError("RDAP endpoint DNS lookup failed.") from exc
-    addresses = list(dict.fromkeys(answer[4][0] for answer in answers))
+    resolver = dns.resolver.Resolver(configure=True)
+    resolver.timeout = 1.0
+    addresses: list[str] = []
+    for record_type in ("A", "AAAA"):
+        try:
+            answer = resolver.resolve(host, record_type, lifetime=2.0, search=False)
+        except (
+            dns.resolver.NXDOMAIN,
+            dns.resolver.NoAnswer,
+            dns.resolver.NoNameservers,
+            dns.exception.Timeout,
+            dns.exception.DNSException,
+        ):
+            continue
+        addresses.extend(str(record) for record in answer)
+    addresses = list(dict.fromkeys(addresses))
     if not addresses or any(
         not ipaddress.ip_address(address).is_global for address in addresses
     ):
@@ -105,10 +120,20 @@ def _get_bounded_json(url: str, max_bytes: int) -> dict:
             encoding = response.getheader("Content-Encoding", "identity").lower()
             if encoding not in {"", "identity"}:
                 raise RDAPLookupError("Compressed RDAP responses are not supported.")
-            body = response.read(max_bytes + 1)
-            if len(body) > max_bytes:
-                raise RDAPLookupError("RDAP response exceeds the size limit.")
-            payload = json.loads(body.decode("utf-8"))
+            body = bytearray()
+            deadline = time.monotonic() + _TIMEOUT_SECONDS
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RDAPLookupError("RDAP response timed out.")
+                connection.sock.settimeout(remaining)
+                chunk = response.read1(min(8192, max_bytes + 1 - len(body)))
+                if not chunk:
+                    break
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    raise RDAPLookupError("RDAP response exceeds the size limit.")
+            payload = json.loads(bytes(body).decode("utf-8"))
             if not isinstance(payload, dict):
                 raise RDAPLookupError("RDAP response format is invalid.")
             return payload
@@ -197,7 +222,7 @@ def lookup_domain_age(registered_domain: str) -> dict[str, object]:
         age_days = (datetime.now(timezone.utc) - registered_at).days
         if age_days < 0:
             raise RDAPLookupError("RDAP registration date is in the future.")
-    except (RDAPLookupError, httpx.HTTPError, ValueError, TypeError):
+    except (RDAPLookupError, OSError, ssl.SSLError, http.client.HTTPException, TimeoutError, ValueError, TypeError):
         return {"status": "unavailable", "age_days": None, "severity": None}
 
     severity = "high" if age_days < 14 else "medium" if age_days <= 30 else None
