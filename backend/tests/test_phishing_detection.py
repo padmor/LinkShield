@@ -1,12 +1,23 @@
 """Focused tests for explainable phishing-indicator detection.
 
-All DNS and TLS operations are mocked so tests never make outbound requests.
+All DNS, TLS, and threat-intelligence operations are mocked so tests never
+make outbound requests.
 """
 
 import pytest
 from fastapi import HTTPException
 
 from app.services import phishing_detection as service
+
+
+@pytest.fixture(autouse=True)
+def mock_threat_intelligence(monkeypatch):
+    """Keep existing detector tests deterministic unless a case overrides it."""
+    monkeypatch.setattr(
+        service,
+        "check_threat_intelligence",
+        lambda url: {"status": "no_match", "source": "PhishTank"},
+    )
 
 
 def _domain_result(address: str = "93.184.216.34") -> dict[str, object]:
@@ -41,7 +52,7 @@ def _tls_result(
 
 
 def test_detect_phishing_returns_no_obvious_threat_when_checks_succeed(monkeypatch):
-    """A clean heuristic result requires usable DNS and TLS evidence."""
+    """A clean heuristic result requires usable DNS, TLS, and provider evidence."""
     monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
     monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
 
@@ -51,6 +62,7 @@ def test_detect_phishing_returns_no_obvious_threat_when_checks_succeed(monkeypat
     assert result["risk_level"] == "low"
     assert result["url"] == "https://example.com/"
     assert result["findings"] == []
+    assert result["threat_intelligence_status"] == "no_match"
 
 
 def test_detect_phishing_flags_ip_hostname_and_sensitive_path(monkeypatch):
@@ -73,9 +85,7 @@ def test_detect_phishing_flags_punycode_and_deep_hostname(monkeypatch):
     monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
     monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
 
-    result = service.detect_phishing(
-        "https://xn--e1afmkfd.a.b.c.example.com/"
-    )
+    result = service.detect_phishing("https://xn--e1afmkfd.a.b.c.example.com/")
 
     categories = {item["category"] for item in result["findings"]}
     assert result["status"] == "suspicious"
@@ -117,9 +127,7 @@ def test_detect_phishing_flags_certificate_verification_failure(monkeypatch):
     )
 
 
-def test_detect_phishing_is_inconclusive_when_dns_and_tls_evidence_are_missing(
-    monkeypatch,
-):
+def test_detect_phishing_is_inconclusive_when_dns_and_tls_evidence_are_missing(monkeypatch):
     """Unavailable DNS and TLS evidence must not be reported as a clean result."""
     monkeypatch.setattr(
         service,
@@ -167,3 +175,42 @@ def test_detect_phishing_rejects_private_literal_ip():
         service.detect_phishing("http://192.168.1.10/")
 
     assert error.value.status_code == 422
+
+
+def test_detect_phishing_marks_verified_threat_intelligence_match_high_risk(monkeypatch):
+    """A confirmed provider match overrides otherwise clean technical checks."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+    monkeypatch.setattr(
+        service,
+        "check_threat_intelligence",
+        lambda url: {
+            "status": "match",
+            "source": "PhishTank",
+            "detail_url": "https://www.phishtank.com/phish_detail.php?phish_id=123",
+        },
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "suspicious"
+    assert result["risk_level"] == "high"
+    assert result["threat_intelligence_status"] == "match"
+    assert any(item["category"] == "threat_intelligence" for item in result["findings"])
+
+
+def test_detect_phishing_is_inconclusive_when_threat_provider_is_unavailable(monkeypatch):
+    """A provider outage must not be reported as a clean scan."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+    monkeypatch.setattr(
+        service,
+        "check_threat_intelligence",
+        lambda url: {"status": "unavailable", "source": "PhishTank"},
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["status"] == "inconclusive"
+    assert result["risk_level"] == "unknown"
+    assert result["threat_intelligence_status"] == "unavailable"
