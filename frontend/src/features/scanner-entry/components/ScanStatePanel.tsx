@@ -186,19 +186,22 @@ export function ScanStatePanel({
   // Use plain language for link results, based on the returned score.
   const scoreContent =
     typeof score === "number" ? getScoreContent(score) : null;
+  const seriousWarningContent = {
+    title: "Dangerous",
+    message: "Do not open this website. We found a serious warning sign.",
+    icon: ShieldX,
+    tone: "red" as const,
+  };
   const content =
     state === "dangerous"
-      ? {
-          title: "Dangerous",
-          message: "Do not open this website. We found a serious warning sign.",
-          icon: ShieldX,
-          tone: "red" as const,
-        }
+      ? scoreContent && typeof score === "number" && score <= 40
+        ? scoreContent
+        : seriousWarningContent
       : state === "inconclusive"
         ? panelContent.inconclusive
         : state.startsWith("password-")
           ? panelContent[state as keyof typeof panelContent]
-          : scoreContent ?? panelContent[state];
+          : scoreContent ?? panelContent[state as keyof typeof panelContent];
   const Icon = content.icon;
   const toneClasses = {
     green: {
@@ -206,21 +209,18 @@ export function ScanStatePanel({
       icon: "bg-green-600 text-white",
       title: "text-green-950",
       score: "bg-green-100 text-green-900",
-      divider: "border-green-200",
     },
     amber: {
       panel: "border-amber-100 bg-amber-50",
       icon: "bg-amber-500 text-white",
       title: "text-amber-950",
       score: "bg-amber-100 text-amber-950",
-      divider: "border-amber-200",
     },
     red: {
       panel: "border-red-100 bg-red-50",
       icon: "bg-red-600 text-white",
       title: "text-red-950",
       score: "bg-red-100 text-red-900",
-      divider: "border-red-200",
     },
   }[content.tone];
 
@@ -252,7 +252,6 @@ export function ScanStatePanel({
           <span className="font-semibold text-slate-900">Website:</span> {website}
         </p>
       )}
-
 
       <p className="mt-4 text-xs text-slate-600">
         Automated checks cannot guarantee that a website is safe.
