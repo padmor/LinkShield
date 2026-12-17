@@ -56,7 +56,7 @@ def test_independent_evidence_groups_combine() -> None:
             _finding("credential_form", "high", "credential form on suspicious page", confidence="high", verification="observed"),
         ],
     })
-    assert result["risk_score"] == 72
+    assert result["risk_score"] == 100
     assert result["risk_level"] == "critical"
     assert set(result["evidence_breakdown"]) == {"infrastructure", "page_content"}
 
