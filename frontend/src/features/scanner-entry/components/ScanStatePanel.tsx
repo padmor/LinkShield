@@ -119,10 +119,15 @@ export function ScanStatePanel({
       : getRiskContent(riskLevel);
   const Icon = content.icon;
   const toneClasses = {
-    green: { panel: "border-green-100 bg-green-50", icon: "bg-green-600 text-white", title: "text-green-950", score: "bg-green-100 text-green-900" },
-    amber: { panel: "border-amber-100 bg-amber-50", icon: "bg-amber-500 text-white", title: "text-amber-950", score: "bg-amber-100 text-amber-950" },
-    red: { panel: "border-red-100 bg-red-50", icon: "bg-red-600 text-white", title: "text-red-950", score: "bg-red-100 text-red-900" },
+    green: { panel: "border-green-100 bg-green-50", icon: "bg-green-600 text-white", title: "text-green-950", score: "text-green-700" },
+    amber: { panel: "border-amber-100 bg-amber-50", icon: "bg-amber-500 text-white", title: "text-amber-950", score: "text-amber-700" },
+    red: { panel: "border-red-100 bg-red-50", icon: "bg-red-600 text-white", title: "text-red-950", score: "text-red-700" },
   }[content.tone];
+
+  // The API continues to report risk. Convert it only for the user-facing safety percentage.
+  const safetyScore = typeof riskScore === "number"
+    ? Math.max(0, Math.min(100, 100 - riskScore))
+    : null;
 
   return (
     <section aria-labelledby="scan-result-title" className={`rounded-xl border px-5 py-7 text-center sm:px-8 ${toneClasses.panel}`}>
@@ -130,26 +135,27 @@ export function ScanStatePanel({
         <Icon aria-hidden="true" className="h-8 w-8" strokeWidth={2.5} />
       </div>
       <h2 id="scan-result-title" className={`mt-4 text-xl font-semibold tracking-tight sm:text-2xl ${toneClasses.title}`}>{content.title}</h2>
+      {safetyScore !== null && (
+        <div className="mt-4">
+          <p className={`text-5xl font-bold tabular-nums tracking-tight sm:text-6xl ${toneClasses.score}`}>
+            {safetyScore}%
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-800">Website safety score</p>
+        </div>
+      )}
       <p className="mt-2 text-sm text-slate-700 sm:text-base">{content.message}</p>
       {inspectionNotice && <p className="mt-2 text-sm font-medium text-amber-900">{inspectionNotice}</p>}
-      {typeof riskScore === "number" && (
-        <>
-          <p className={`mx-auto mt-4 inline-flex rounded-lg px-4 py-2 text-lg font-semibold tabular-nums ${toneClasses.score}`}>
-            Risk index: {riskScore} / 100
-          </p>
-          {scoreConfidence && scoreConfidence !== "unknown" && (
-            <p className="mt-2 text-sm text-slate-700">
-              Assessment confidence: {scoreConfidence}
-            </p>
-          )}
-        </>
+      {scoreConfidence && scoreConfidence !== "unknown" && safetyScore !== null && (
+        <p className="mt-2 text-sm text-slate-700">Assessment confidence: {scoreConfidence}</p>
       )}
       {website && (
         <p className="mt-4 break-all text-sm text-slate-700">
           <span className="font-semibold text-slate-900">Website:</span> {website}
         </p>
       )}
-      <p className="mt-4 text-xs text-slate-600">The risk index is not a probability. No website is guaranteed to be safe.</p>
+      {safetyScore !== null && (
+        <p className="mt-4 text-xs text-slate-600">A higher score means fewer risk indicators were found. No website is guaranteed to be safe.</p>
+      )}
     </section>
   );
 }
