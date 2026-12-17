@@ -114,6 +114,15 @@ def _brand_claim_findings(title: str, headings: tuple[str, ...], hostname: str) 
                 f"Title brands: {', '.join(sorted(title_brands))}; main heading brands: {', '.join(sorted(heading_brands))}.",
             ))
 
+    # Avoid flagging ordinary articles or merchant pages that merely mention
+    # a brand. Page identity must also contain a credential or account cue.
+    identity_cues = re.compile(
+        r"\\b(login|log in|sign in|signin|account|verify|verification|support|security|wallet|password|payment)\\b",
+        re.IGNORECASE,
+    )
+    if not identity_cues.search(identity_text):
+        return findings
+
     for brand in _BRAND_DOMAINS:
         if re.search(rf"(?<![a-z0-9]){re.escape(brand.name.casefold())}(?![a-z0-9])", identity_text):
             findings.append(_finding(
