@@ -217,7 +217,9 @@ def _registered_domain(hostname: str) -> str | None:
     extracted = _PUBLIC_SUFFIX_EXTRACTOR(hostname.lower().rstrip("."))
     return extracted.top_domain_under_public_suffix or None
 
-def _inspect_domain_age(domain: str) -> tuple[str, list[dict[str, str]]]:
+def _inspect_domain_age(
+    domain: str, *, corroborated: bool = False
+) -> tuple[str, list[dict[str, str]]]:
     """Convert RDAP registration age into a cautious phishing indicator."""
     result = lookup_domain_age(domain)
     status = str(result.get("status", "unavailable"))
@@ -226,6 +228,9 @@ def _inspect_domain_age(domain: str) -> tuple[str, list[dict[str, str]]]:
     severity = result.get("severity")
     if severity not in {"high", "medium"}:
         return "available", []
+    # A very new domain alone is not enough to label a site dangerous.
+    if severity == "high" and not corroborated:
+        severity = "medium"
     age_days = result.get("age_days")
     description = (
         "The domain was registered very recently. New domains can be legitimate, "
@@ -255,18 +260,9 @@ def detect_phishing(url: str) -> dict[str, object]:
     findings = _inspect_url_patterns(normalized_url, parsed)
     findings.extend(_inspect_hostname(hostname))
 
-    # RDAP is an optional corroborating signal; unsupported TLDs degrade gracefully.
-    registered_domain = _registered_domain(hostname)
-    domain_registration_status = "unavailable"
-    if registered_domain is not None:
-        try:
-            domain_registration_status, age_findings = _inspect_domain_age(registered_domain)
-            findings.extend(age_findings)
-        except Exception:
-            domain_registration_status = "unavailable"
-
     # Offline brand analysis runs even when DNS, TLS, or threat intelligence is unavailable.
-    for brand_match in detect_brand_impersonation(hostname):
+    brand_matches = detect_brand_impersonation(hostname)
+    for brand_match in brand_matches:
         findings.append(
             _finding(
                 "brand_impersonation",
@@ -275,6 +271,22 @@ def detect_phishing(url: str) -> dict[str, object]:
                 str(brand_match["evidence"]),
             )
         )
+
+    # RDAP is optional. A young domain becomes high severity only with another signal.
+    registered_domain = _registered_domain(hostname)
+    domain_registration_status = "unavailable"
+    if registered_domain is not None:
+        try:
+            has_contextual_signal = bool(brand_matches) or any(
+                term in parsed.path.casefold() for term in _SENSITIVE_PATH_TERMS
+            )
+            domain_registration_status, age_findings = _inspect_domain_age(
+                registered_domain,
+                corroborated=has_contextual_signal,
+            )
+            findings.extend(age_findings)
+        except Exception:
+            domain_registration_status = "unavailable"
 
     domain_result: dict[str, object] | None = None
     tls_result: dict[str, object] | None = None
