@@ -97,6 +97,10 @@ def _safe_web_link(base_url: str, href: str) -> tuple[str, bool] | None:
         return None
 
     base_host = (urlsplit(base_url).hostname or "").lower()
+    try:
+        base_host = base_host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
     return safe_url, hostname != base_host
 
 
