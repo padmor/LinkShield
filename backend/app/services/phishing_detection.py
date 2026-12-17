@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from app.services.domain_inspection import inspect_domain
 from app.services.https_inspection import inspect_https
+from app.services.brand_impersonation import detect_brand_impersonation
 from app.services.threat_intelligence.service import check_url as check_threat_intelligence
 from app.services.url_submission import normalize_submitted_url
 
@@ -212,6 +213,17 @@ def detect_phishing(url: str) -> dict[str, object]:
 
     findings = _inspect_url_patterns(normalized_url, parsed)
     findings.extend(_inspect_hostname(hostname))
+
+    # Offline brand analysis runs even when DNS, TLS, or threat intelligence is unavailable.
+    for brand_match in detect_brand_impersonation(hostname):
+        findings.append(
+            _finding(
+                "brand_impersonation",
+                str(brand_match["severity"]),
+                str(brand_match["description"]),
+                str(brand_match["evidence"]),
+            )
+        )
 
     domain_result: dict[str, object] | None = None
     tls_result: dict[str, object] | None = None
