@@ -334,6 +334,7 @@ export function ScannerBar() {
             score={visibleScore}
             errorMessage={errorMessage}
             inspectionNotice={inspectionNotice}
+            hasFindings={Boolean(scanResult?.report.findings.length)}
           />
         </div>
       )}
