@@ -275,7 +275,7 @@ def inspect_form_credentials(html: str, page_url: str) -> FormCredentialInspecti
             raise ValueError("Invalid page URL.")
         parsed.port
         normalized_page_url = urlunsplit((
-            parsed.scheme.lower(), parsed.netloc, parsed.path or "/", parsed.query, ""
+            parsed.scheme.lower(), parsed.netloc, parsed.path or "/", "", ""
         ))
         page_host = _normalized_host(normalized_page_url)
     except (AttributeError, TypeError, UnicodeError, ValueError) as exc:
@@ -330,6 +330,8 @@ def inspect_form_credentials(html: str, page_url: str) -> FormCredentialInspecti
                 indicators.append("sensitive_fields_sent_to_external_domain")
             if is_insecure:
                 indicators.append("sensitive_form_submits_over_http")
+            if raw_form["method"] == "get":
+                indicators.append("sensitive_fields_submitted_via_get")
         if "payment_card" in categories or "banking" in categories:
             indicators.append("form_requests_financial_information")
         if "password" in categories:
