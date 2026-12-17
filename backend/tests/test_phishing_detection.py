@@ -11,6 +11,16 @@ from app.services import phishing_detection as service
 
 
 @pytest.fixture(autouse=True)
+def mock_rdap_lookup(monkeypatch):
+    """Keep RDAP lookups offline and deterministic in phishing tests."""
+    monkeypatch.setattr(
+        service,
+        "lookup_domain_age",
+        lambda domain: {"status": "unavailable", "age_days": None, "severity": None},
+    )
+
+
+@pytest.fixture(autouse=True)
 def mock_threat_intelligence(monkeypatch):
     """Keep existing detector tests deterministic unless a case overrides it."""
     monkeypatch.setattr(
@@ -199,8 +209,8 @@ def test_detect_phishing_marks_verified_threat_intelligence_match_high_risk(monk
     assert any(item["category"] == "threat_intelligence" for item in result["findings"])
 
 
-def test_detect_phishing_is_inconclusive_when_threat_provider_is_unavailable(monkeypatch):
-    """A provider outage must not be reported as a clean scan."""
+def test_detect_phishing_remains_assessable_when_threat_provider_is_unavailable(monkeypatch):
+    """Optional threat-intelligence outages do not erase successful local checks."""
     monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
     monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
     monkeypatch.setattr(
@@ -211,8 +221,8 @@ def test_detect_phishing_is_inconclusive_when_threat_provider_is_unavailable(mon
 
     result = service.detect_phishing("https://example.com/")
 
-    assert result["status"] == "inconclusive"
-    assert result["risk_level"] == "unknown"
+    assert result["status"] == "no_obvious_threat"
+    assert result["risk_level"] == "low"
     assert result["threat_intelligence_status"] == "unavailable"
 
 def test_detect_phishing_includes_offline_brand_impersonation_finding(monkeypatch):
@@ -242,3 +252,34 @@ def test_detect_phishing_does_not_flag_official_brand_domain(monkeypatch):
         item["category"] == "brand_impersonation"
         for item in result["findings"]
     )
+
+def test_detect_phishing_adds_recent_domain_age_as_supporting_finding(monkeypatch):
+    """A recently registered domain contributes a warning, not a verdict alone."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+    monkeypatch.setattr(
+        service,
+        "lookup_domain_age",
+        lambda domain: {
+            "status": "available",
+            "age_days": 4,
+            "severity": "high",
+        },
+    )
+
+    result = service.detect_phishing("https://example.com/")
+
+    assert result["domain_registration_status"] == "available"
+    assert any(item["category"] == "domain_age" for item in result["findings"])
+    assert result["status"] == "suspicious"
+
+
+def test_unsupported_domain_age_provider_does_not_make_scan_inconclusive(monkeypatch):
+    """RDAP unavailability does not override successful DNS and TLS checks."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://ucc.edu.gh/")
+
+    assert result["domain_registration_status"] == "unavailable"
+    assert result["status"] == "no_obvious_threat"
