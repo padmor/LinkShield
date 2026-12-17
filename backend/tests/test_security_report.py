@@ -7,74 +7,70 @@ from app.schemas.security_report import SecurityReportResponse
 
 
 def test_security_report_accepts_a_scored_result() -> None:
-    """A normal report preserves score, findings, and severity totals."""
     report = SecurityReportResponse(
         url="https://example.com/",
         status="suspicious",
-        score=80,
-        assessment="low_risk",
-        deducted_points=20,
-        findings=[
-            {
-                "category": "url_pattern",
-                "severity": "medium",
-                "description": "The URL contains an unusual pattern.",
-                "evidence": "encoded control character",
-            }
-        ],
+        risk_score=80,
+        risk_level="critical",
+        assessment="critical_risk",
+        score_confidence="medium",
+        confirmed_threats=1,
+        suspicious_indicators=0,
+        findings=[{
+            "category": "url_pattern",
+            "severity": "medium",
+            "description": "The URL contains an unusual pattern.",
+            "evidence": "encoded control character",
+        }],
         severity_counts={"low": 0, "medium": 1, "high": 0},
     )
 
-    assert report.score == 80
+    assert report.risk_score == 80
+    assert report.risk_level == "critical"
     assert report.findings[0].severity == "medium"
     assert report.severity_counts.medium == 1
 
 
 def test_security_report_accepts_inconclusive_result_without_score() -> None:
-    """An inconclusive inspection can be represented without a numeric score."""
     report = SecurityReportResponse(
         url="https://example.com/",
         status="inconclusive",
-        score=None,
+        risk_score=None,
+        risk_level="unknown",
         assessment="inconclusive",
-        deducted_points=0,
     )
 
-    assert report.score is None
+    assert report.risk_score is None
     assert report.assessment == "inconclusive"
     assert report.findings == []
 
 
-@pytest.mark.parametrize("score", [-1, 101])
+@pytest.mark.parametrize("risk_score", [-1, 101])
 def test_security_report_rejects_scores_outside_zero_to_one_hundred(
-    score: int,
+    risk_score: int,
 ) -> None:
-    """The report schema rejects values outside the approved score range."""
     with pytest.raises(ValidationError):
         SecurityReportResponse(
             url="https://example.com/",
             status="suspicious",
-            score=score,
+            risk_score=risk_score,
+            risk_level="low",
             assessment="low_risk",
-            deducted_points=0,
         )
 
 
 def test_security_report_rejects_unknown_finding_severity() -> None:
-    """Findings must use the existing supported severity vocabulary."""
     with pytest.raises(ValidationError):
         SecurityReportResponse(
             url="https://example.com/",
             status="suspicious",
-            score=90,
-            assessment="few_or_no_indicators",
-            deducted_points=10,
-            findings=[
-                {
-                    "category": "url_pattern",
-                    "severity": "critical",
-                    "description": "Unsupported severity.",
-                    "evidence": "test",
-                }
-            ],
+            risk_score=10,
+            risk_level="low",
+            assessment="low_risk",
+            findings=[{
+                "category": "url_pattern",
+                "severity": "critical",
+                "description": "Unsupported severity.",
+                "evidence": "test",
+            }],
         )
