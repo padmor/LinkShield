@@ -257,3 +257,37 @@ def test_does_not_treat_arbitrary_text_inputs_as_passwords():
 
     assert form.fields[0].category == "other"
     assert form.indicators == ()
+
+
+
+def test_redacts_query_values_from_the_returned_page_url():
+    """The source page URL is also stored without potentially sensitive query data."""
+    result = inspect_form_credentials(
+        '<form><input type="password" name="password"></form>',
+        "https://example.com/login?session=private-token",
+    )
+
+    assert result.page_url == "https://example.com/login"
+    assert "private-token" not in repr(result)
+
+
+def test_flags_sensitive_fields_in_get_forms():
+    """Sensitive fields in GET forms can be exposed through request URLs."""
+    form = inspect_form_credentials(
+        '<form method="get"><input type="password" name="password"></form>',
+        "https://example.com/",
+    ).forms[0]
+
+    assert "sensitive_fields_submitted_via_get" in form.indicators
+
+
+def test_submit_input_label_is_generic_and_its_value_is_not_retained():
+    """Submit input values are not read or returned as field data."""
+    result = inspect_form_credentials(
+        '<form><input type="submit" value="Sensitive marker text"></form>',
+        "https://example.com/",
+    )
+
+    assert result.forms[0].submit_text == "Submit"
+    assert result.forms[0].fields == ()
+    assert "Sensitive marker text" not in repr(result)
