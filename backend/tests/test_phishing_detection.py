@@ -270,7 +270,8 @@ def test_detect_phishing_adds_recent_domain_age_as_supporting_finding(monkeypatc
     result = service.detect_phishing("https://example.com/")
 
     assert result["domain_registration_status"] == "available"
-    assert any(item["category"] == "domain_age" for item in result["findings"])
+    age_finding = next(item for item in result["findings"] if item["category"] == "domain_age")
+    assert age_finding["severity"] == "medium"
     assert result["status"] == "suspicious"
 
 
@@ -290,3 +291,18 @@ def test_registered_domain_uses_public_suffix_boundaries():
     assert service._registered_domain("www.example.com") == "example.com"
     assert service._registered_domain("ucc.edu.gh") == "ucc.edu.gh"
     assert service._registered_domain("127.0.0.1") is None
+
+def test_recent_domain_age_is_high_only_with_brand_impersonation(monkeypatch):
+    """A young lookalike domain combines two independent warning signals."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+    monkeypatch.setattr(
+        service,
+        "lookup_domain_age",
+        lambda domain: {"status": "available", "age_days": 3, "severity": "high"},
+    )
+
+    result = service.detect_phishing("https://micros0ft.com/login")
+
+    age_finding = next(item for item in result["findings"] if item["category"] == "domain_age")
+    assert age_finding["severity"] == "high"
