@@ -1,8 +1,6 @@
 """Tests for bounded RDAP registration-age lookup."""
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-import httpx
 import pytest
 
 from app.services import rdap_lookup
@@ -18,18 +16,15 @@ def _registration(days_old):
 
 
 def _mock_server(monkeypatch, days_old):
-    monkeypatch.setattr(rdap_lookup, "_load_bootstrap_cached", lambda key=0: _bootstrap())
-    monkeypatch.setattr(rdap_lookup, "_safe_https_url", lambda url: url)
-    @contextmanager
-    def fake_stream(method, url, **kwargs):
-        assert method == "GET"
-        assert kwargs["follow_redirects"] is False
-        assert kwargs["timeout"] == 3.0
-        yield httpx.Response(
-            200, json=_registration(days_old), request=httpx.Request("GET", url)
-        )
-    monkeypatch.setattr(rdap_lookup.httpx, "stream", fake_stream)
-
+    """Mock the trusted bootstrap mapping and bounded pinned transport."""
+    monkeypatch.setattr(
+        rdap_lookup, "_find_rdap_base",
+        lambda domain: "https://rdap.example.test/",
+    )
+    monkeypatch.setattr(
+        rdap_lookup, "_get_bounded_json",
+        lambda url, max_bytes: _registration(days_old),
+    )
 
 def test_recent_registration_is_high_risk_signal(monkeypatch):
     _mock_server(monkeypatch, 5)
@@ -55,6 +50,7 @@ def test_old_registration_has_no_age_warning(monkeypatch):
 
 def test_unsupported_gh_tld_is_unavailable(monkeypatch):
     monkeypatch.setattr(rdap_lookup, "_load_bootstrap_cached", lambda key=0: _bootstrap())
+    monkeypatch.setattr(rdap_lookup, "_find_rdap_base", rdap_lookup._find_rdap_base)
     result = rdap_lookup.lookup_domain_age("ucc.edu.gh")
     assert result == {"status": "unavailable", "age_days": None, "severity": None}
 
