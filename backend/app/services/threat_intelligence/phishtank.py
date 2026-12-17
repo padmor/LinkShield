@@ -5,6 +5,7 @@ A positive result is accepted only when the report is verified and online.
 """
 
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -14,6 +15,31 @@ from app.config import get_settings
 _PHISHTANK_CHECK_URL = "https://checkurl.phishtank.com/checkurl/"
 _REQUEST_TIMEOUT_SECONDS = 4.0
 _USER_AGENT = "LinkShield URL Security Scanner/0.1 (+https://github.com/padmor/LinkShield)"
+
+
+def _is_affirmative(value: object) -> bool:
+    """Accept the boolean and string forms documented by PhishTank's API."""
+    return value is True or str(value).strip().lower() in {"true", "yes", "y", "1"}
+
+
+def _safe_detail_url(value: object) -> str | None:
+    """Allow only PhishTank report links in returned evidence."""
+    if not isinstance(value, str):
+        return None
+
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+
+    # The provider's documented JSON example uses an HTTP detail-page URL.
+    if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+        "phishtank.com",
+        "www.phishtank.com",
+    }:
+        return None
+
+    return value
 
 
 def check_url(url: str) -> dict[str, Any]:
@@ -56,17 +82,18 @@ def check_url(url: str) -> dict[str, Any]:
 
     # Only verified, currently valid reports count as a confirmed match.
     is_confirmed = (
-        results.get("in_database") is True
-        and str(results.get("verified", "")).lower() == "yes"
-        and str(results.get("valid", "")).lower() == "yes"
+        _is_affirmative(results.get("in_database"))
+        and _is_affirmative(results.get("verified"))
+        and _is_affirmative(results.get("valid"))
     )
 
     if not is_confirmed:
         return {"status": "no_match", "source": "PhishTank"}
 
-    detail_url = results.get("phish_detail_url")
-    if not isinstance(detail_url, str) or not detail_url.startswith("https://www.phishtank.com/"):
-        detail_url = None
+    # PhishTank's JSON response names this field phish_detail_page.
+    detail_url = _safe_detail_url(
+        results.get("phish_detail_page") or results.get("phish_detail_url")
+    )
 
     return {
         "status": "match",
