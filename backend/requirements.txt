@@ -9,3 +9,4 @@ httpx2
 dnspython>=2.7
 python-multipart>=0.0.20
 pytest>=8.3
+tldextract>=5.1
