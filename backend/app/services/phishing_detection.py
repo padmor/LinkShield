@@ -1,7 +1,8 @@
 """Detect explainable phishing indicators in a validated public URL.
 
-The service combines local URL heuristics with the existing bounded DNS and
-TLS inspectors. It never downloads page content or follows redirects.
+The service combines local URL heuristics, trusted threat intelligence, and
+the existing bounded DNS and TLS inspectors. It never downloads page content
+or follows redirects.
 """
 
 import ipaddress
@@ -9,6 +10,7 @@ from urllib.parse import urlsplit
 
 from app.services.domain_inspection import inspect_domain
 from app.services.https_inspection import inspect_https
+from app.services.threat_intelligence.service import check_url as check_threat_intelligence
 from app.services.url_submission import normalize_submitted_url
 
 
@@ -177,8 +179,28 @@ def _inspect_tls(tls_result: dict[str, object]) -> list[dict[str, str]]:
     return findings
 
 
+def _inspect_threat_intelligence(result: dict[str, object]) -> list[dict[str, str]]:
+    """Convert a verified provider match into a high-severity finding."""
+    if result.get("status") != "match":
+        return []
+
+    detail_url = result.get("detail_url")
+    evidence = "Verified phishing report from PhishTank."
+    if isinstance(detail_url, str):
+        evidence = f"{evidence} Report: {detail_url}"
+
+    return [
+        _finding(
+            "threat_intelligence",
+            "high",
+            "This URL matches a verified phishing report in a trusted threat-intelligence source.",
+            evidence,
+        )
+    ]
+
+
 def detect_phishing(url: str) -> dict[str, object]:
-    """Assess URL, DNS, and TLS indicators and return the phishing response shape.
+    """Assess URL, threat-intelligence, DNS, and TLS evidence.
 
     DNS and TLS failures are treated as unavailable evidence. No webpage is
     fetched, and the existing TLS inspector pins connections to public IPs.
@@ -208,6 +230,13 @@ def detect_phishing(url: str) -> dict[str, object]:
     except Exception:
         tls_result = None
 
+    # Threat intelligence is independent of DNS/TLS and has its own failure state.
+    threat_result = check_threat_intelligence(normalized_url)
+    threat_status = str(threat_result.get("status", "unavailable"))
+    if threat_status not in {"match", "no_match", "unavailable"}:
+        threat_status = "unavailable"
+    findings.extend(_inspect_threat_intelligence(threat_result))
+
     # Keep the response bounded even if a DNS provider returns many findings.
     findings = findings[:_MAX_REPORTED_FINDINGS]
 
@@ -221,7 +250,8 @@ def detect_phishing(url: str) -> dict[str, object]:
         status = "suspicious"
         risk_level = {1: "low", 2: "medium", 3: "high"}[highest_severity]
     elif (
-        domain_result is None
+        threat_status == "unavailable"
+        or domain_result is None
         or tls_result is None
         or not any(
             isinstance(domain_result.get("records", {}).get(record_type), dict)
@@ -230,7 +260,7 @@ def detect_phishing(url: str) -> dict[str, object]:
         )
         or tls_result.get("connection", {}).get("status") not in {"connected", "error"}
     ):
-        # Missing DNS or TLS evidence must not be presented as a clean result.
+        # Missing threat-intelligence, DNS, or TLS evidence is never a clean verdict.
         status = "inconclusive"
         risk_level = "unknown"
     else:
@@ -243,6 +273,7 @@ def detect_phishing(url: str) -> dict[str, object]:
         "risk_level": risk_level,
         "url": normalized_url,
         "findings": findings,
+        "threat_intelligence_status": threat_status,
         "message": (
             "Phishing indicator inspection completed. Automated findings are "
             "informational and cannot guarantee that a website is safe."
