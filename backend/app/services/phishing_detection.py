@@ -261,7 +261,7 @@ def detect_phishing(url: str) -> dict[str, object]:
     findings.extend(_inspect_hostname(hostname))
 
     # Offline brand analysis runs even when DNS, TLS, or threat intelligence is unavailable.
-    brand_matches = detect_brand_impersonation(hostname)
+    brand_matches = detect_brand_impersonation(hostname, normalized_url)
     for brand_match in brand_matches:
         findings.append(
             _finding(
