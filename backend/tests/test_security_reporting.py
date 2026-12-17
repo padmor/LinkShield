@@ -15,7 +15,7 @@ def test_security_report_combines_findings_score_and_severity_counts() -> None:
             {
                 "category": "url_pattern",
                 "severity": "low",
-                "description": "The URL is unusually long.",
+                "description": "The submitted URL is unusually long.",
                 "evidence": "URL length: 240 characters",
             },
             {
@@ -48,8 +48,8 @@ def test_security_report_combines_findings_score_and_severity_counts() -> None:
     assert len(report.findings) == 3
 
 
-def test_security_report_preserves_no_obvious_threat_result() -> None:
-    """No observed findings receive the existing full score and cautious band."""
+def test_security_report_caps_clean_result_when_checks_are_missing() -> None:
+    """Missing provider evidence must not turn an empty findings list into 100."""
     report = build_security_report(
         {
             "url": "https://example.com/",
@@ -58,8 +58,8 @@ def test_security_report_preserves_no_obvious_threat_result() -> None:
         }
     )
 
-    assert report.score == 100
-    assert report.assessment == "few_or_no_indicators"
+    assert report.score == 40
+    assert report.assessment == "moderate_risk"
     assert report.deducted_points == 0
     assert report.severity_counts.model_dump() == {
         "low": 0,
@@ -70,8 +70,26 @@ def test_security_report_preserves_no_obvious_threat_result() -> None:
     assert "safe" in report.message.lower()
 
 
+def test_security_report_allows_full_score_only_with_complete_checks() -> None:
+    """A clean report can reach 100 only when every independent check completed."""
+    report = build_security_report(
+        {
+            "url": "https://example.com/",
+            "status": "no_obvious_threat",
+            "findings": [],
+            "threat_intelligence_status": "no_match",
+            "domain_registration_status": "available",
+            "static_page_inspection_status": "available",
+        }
+    )
+
+    assert report.score == 100
+    assert report.assessment == "few_or_no_indicators"
+    assert report.deducted_points == 0
+
+
 def test_security_report_keeps_inconclusive_result_unscored() -> None:
-    """Unavailable inspection evidence must never become a numeric score."""
+    """Unavailable core inspection evidence must never become a numeric score."""
     report = build_security_report(
         {
             "url": "https://example.com/",
