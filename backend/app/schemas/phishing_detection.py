@@ -19,6 +19,7 @@ class PhishingFinding(BaseModel):
         "domain_structure",
         "dns",
         "https",
+        "threat_intelligence",
     ]
 
     # Severity describes this individual indicator, not an overall security score.
@@ -43,6 +44,9 @@ class PhishingDetectionResponse(BaseModel):
 
     # An empty list means no supported indicators were identified.
     findings: list[PhishingFinding] = Field(default_factory=list)
+
+    # Expose provider availability so an inconclusive lookup is not mistaken for safety.
+    threat_intelligence_status: Literal["match", "no_match", "unavailable"] = "unavailable"
 
     # Remind clients that absence of indicators is not proof of safety.
     message: str = (
