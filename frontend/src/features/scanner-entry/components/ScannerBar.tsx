@@ -191,33 +191,6 @@ export function ScannerBar() {
     }
   };
 
-  // Convert structured link results into readable evidence for the shared result panel.
-  const linkFindings = scanResult ? formatLinkFindings(scanResult) : [];
-
-  // Include report and inspection notes without exposing source code or secrets.
-  const linkAdvice = scanResult
-    ? [
-        `Assessment: ${scanResult.report.assessment.replace(/_/g, " ")}. ${scanResult.report.deducted_points} point(s) deducted.`,
-        scanResult.report.message,
-        scanResult.domain?.message,
-        scanResult.https?.message,
-        scanResult.redirects?.message,
-        ...scanResult.inspectionWarnings,
-      ]
-        .filter(Boolean)
-        .join(" ")
-    : undefined;
-
-  // Keep password findings limited to metadata; never display submitted secret values.
-  const passwordFindings =
-    passwordReport?.findings.map(
-      (finding) =>
-        `${finding.severity.toUpperCase()} · ${finding.confidence.toUpperCase()} confidence: ${finding.description} (File: ${finding.filename}, line: ${finding.line_number})`,
-    ) ?? [];
-
-  const visibleFindings = checkType === "password" ? passwordFindings : linkFindings;
-  const visibleAdvice =
-    checkType === "password" && passwordReport ? passwordReport.message : linkAdvice;
   const visibleScore = checkType === "link" ? scanResult?.report.score : undefined;
 
   return (
@@ -353,74 +326,10 @@ export function ScannerBar() {
             state={panelState}
             website={checkType === "link" ? websiteUrl || undefined : undefined}
             score={visibleScore}
-            findings={visibleFindings}
-            advice={visibleAdvice}
             errorMessage={errorMessage}
           />
         </div>
       )}
     </div>
   );
-}
-
-/** Keep every returned inspection visible in the existing expandable details area. */
-function formatLinkFindings(result: LinkScanResponse): string[] {
-  const findings = result.report.findings.map(
-    (finding) =>
-      `${finding.severity.toUpperCase()}: ${finding.description} Evidence: ${finding.evidence}`,
-  );
-
-  if (result.domain) {
-    findings.push(`Domain inspection: ${result.domain.domain}.`);
-    findings.push(
-      ...Object.entries(result.domain.records).map(([recordType, record]) => {
-        const values = record.values
-          .slice(0, 3)
-          .map((value) => (value.length > 160 ? `${value.slice(0, 157)}...` : value));
-        const valueSummary = values.length > 0 ? `: ${values.join(", ")}` : "";
-        return `DNS ${recordType}: ${record.status}${valueSummary}.`;
-      }),
-    );
-    findings.push(
-      ...result.domain.ip_assessment.map(
-        (address) =>
-          `DNS address ${address.address}: ${address.classification.replace(/_/g, " ")}.`,
-      ),
-    );
-  }
-
-  if (result.https) {
-    const certificate = result.https.certificate;
-    findings.push(
-      `HTTPS: ${result.https.https_available ? "available" : "unavailable"}; connection: ${result.https.connection.status}; protocol: ${result.https.connection.protocol_version ?? "not negotiated"}; certificate: ${certificate?.status ?? "not presented"}.`,
-    );
-    if (certificate?.trusted !== null && certificate?.trusted !== undefined) {
-      findings.push(`TLS certificate trusted: ${certificate.trusted ? "yes" : "no"}.`);
-    }
-    if (certificate?.hostname_matches !== null && certificate?.hostname_matches !== undefined) {
-      findings.push(`TLS certificate hostname match: ${certificate.hostname_matches ? "yes" : "no"}.`);
-    }
-    const daysUntilExpiry = certificate?.days_until_expiry;
-    if (typeof daysUntilExpiry === "number") {
-      findings.push(`TLS certificate expires in ${daysUntilExpiry} day(s).`);
-    }
-  }
-
-  if (result.redirects) {
-    findings.push(
-      `Redirect inspection: ${result.redirects.status}; ${result.redirects.redirect_count} redirect(s) checked.`,
-    );
-    if (result.redirects.final_url) {
-      findings.push(`Final destination: ${result.redirects.final_url}`);
-    }
-    findings.push(
-      ...result.redirects.redirects.map(
-        (hop) =>
-          `Redirect ${hop.status_code} to ${hop.destination_url}: ${hop.destination_validation}${hop.validation_reason ? ` (${hop.validation_reason})` : ""}.`,
-      ),
-    );
-  }
-
-  findings.push(...result.inspectionWarnings);
-  return findings;
 }
