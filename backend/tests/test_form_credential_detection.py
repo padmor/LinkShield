@@ -104,7 +104,10 @@ def test_same_site_sensitive_form_is_not_malicious_by_itself():
     form = inspect_form_credentials(html, "https://example.com/").forms[0]
 
     assert form.is_external_action is False
-    assert form.indicators == ("form_requests_password",)
+    assert form.indicators == (
+        "sensitive_fields_submitted_via_get",
+        "form_requests_password",
+    )
 
 
 def test_resolves_relative_actions_and_redacts_query_values():
