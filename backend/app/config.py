@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # SecretStr prevents accidental display of the database URL in representations.
     database_url: SecretStr | None = None
 
+    # Keep the optional threat-intelligence key secret and out of source control.
+    phishtank_app_key: SecretStr | None = None
+
     # Load local development settings from .env; real environment variables take priority.
     model_config = SettingsConfigDict(
         env_file=".env",
