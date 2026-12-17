@@ -53,7 +53,7 @@ export function ScannerBar() {
     }
   };
 
-  // Determine the overall link status using the report and the supporting inspections.
+  // Preserve confirmed danger first, then findings, then inspection completeness.
   const getLinkPanelState = (result: LinkScanResponse): ScanPanelState => {
     const report = result.report;
     const certificateStatus = result.https?.certificate?.status;
@@ -74,21 +74,22 @@ export function ScannerBar() {
       return "dangerous";
     }
 
-    if (
-      report.status === "inconclusive" ||
-      result.redirects?.status === "unavailable" ||
-      result.redirects?.status === "loop_detected" ||
-      result.redirects?.status === "max_redirects_exceeded" ||
-      result.redirects?.status === "invalid_redirect"
-    ) {
-      return report.status === "suspicious" ? "warning" : "inconclusive";
-    }
-
+    // A serious finding must never be hidden by an unrelated incomplete check.
     if (report.status === "suspicious") {
       return report.severity_counts.high > 0 ? "dangerous" : "warning";
     }
 
+    // No score is available when the core phishing inspection is inconclusive.
+    if (report.status === "inconclusive") {
+      return "inconclusive";
+    }
+
+    // Redirect problems are warnings, not proof that the whole scan is inconclusive.
     if (
+      result.redirects?.status === "unavailable" ||
+      result.redirects?.status === "loop_detected" ||
+      result.redirects?.status === "max_redirects_exceeded" ||
+      result.redirects?.status === "invalid_redirect" ||
       result.inspectionWarnings.length > 0 ||
       !result.https?.https_available ||
       result.https?.certificate?.status !== "valid"
@@ -191,9 +192,29 @@ export function ScannerBar() {
     }
   };
 
-  const visibleScore = checkType === "link" ? scanResult?.report.score : undefined;
+  // Do not display a numeric score when the core assessment itself is inconclusive.
+  const visibleScore =
+    checkType === "link" && panelState !== "inconclusive"
+      ? scanResult?.report.score
+      : undefined;
+  const hasIncompleteSupportingChecks = Boolean(
+    scanResult &&
+      (
+        scanResult.inspectionWarnings.length > 0 ||
+        !scanResult.https?.https_available ||
+        scanResult.https?.certificate?.status !== "valid" ||
+        !scanResult.redirects ||
+        scanResult.redirects.status !== "completed"
+      )
+  );
+  const hasIncompleteInspection =
+    Boolean(scanResult) &&
+    (
+      scanResult?.report.inspection_coverage !== "complete" ||
+      hasIncompleteSupportingChecks
+    );
   const inspectionNotice =
-    checkType !== "link" || !scanResult || scanResult.report.inspection_coverage === "complete"
+    !hasIncompleteInspection || !scanResult
       ? undefined
       : scanResult.report.inspection_coverage === "limited"
         ? "Several checks could not be completed. Treat this result as incomplete."
