@@ -306,3 +306,20 @@ def test_recent_domain_age_is_high_only_with_brand_impersonation(monkeypatch):
 
     age_finding = next(item for item in result["findings"] if item["category"] == "domain_age")
     assert age_finding["severity"] == "high"
+
+
+
+def test_detect_phishing_includes_brand_claim_in_url_path(monkeypatch):
+    """A protected brand in a URL path is surfaced on an unrelated host."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://example.net/login/paypal/verify")
+
+    path_findings = [
+        item for item in result["findings"]
+        if item["category"] == "brand_impersonation"
+        and "URL path" in item["evidence"]
+    ]
+    assert path_findings
+    assert path_findings[0]["severity"] == "low"
