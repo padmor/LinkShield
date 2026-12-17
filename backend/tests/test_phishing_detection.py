@@ -214,3 +214,31 @@ def test_detect_phishing_is_inconclusive_when_threat_provider_is_unavailable(mon
     assert result["status"] == "inconclusive"
     assert result["risk_level"] == "unknown"
     assert result["threat_intelligence_status"] == "unavailable"
+
+def test_detect_phishing_includes_offline_brand_impersonation_finding(monkeypatch):
+    """A lookalike domain is flagged without relying on network providers."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://micros0ft.com/login")
+
+    brand_findings = [
+        item for item in result["findings"]
+        if item["category"] == "brand_impersonation"
+    ]
+    assert result["status"] == "suspicious"
+    assert brand_findings
+    assert brand_findings[0]["severity"] in {"medium", "high"}
+
+
+def test_detect_phishing_does_not_flag_official_brand_domain(monkeypatch):
+    """The trusted brand's own domain is not treated as an impersonator."""
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: _domain_result())
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    result = service.detect_phishing("https://www.microsoft.com/")
+
+    assert not any(
+        item["category"] == "brand_impersonation"
+        for item in result["findings"]
+    )
