@@ -17,6 +17,10 @@ def test_public_ip_classification_rejects_private_and_accepts_global():
 def test_dns_resolution_fails_closed_when_any_answer_is_private(monkeypatch):
     """A mixed public/private DNS response must never be used."""
     class FakeResolver:
+        def __init__(self, *args, **kwargs):
+            # Match dnspython's Resolver constructor used by production code.
+            pass
+
         timeout = 0
 
         def resolve(self, hostname, record_type, **kwargs):
@@ -32,6 +36,10 @@ def test_dns_resolution_fails_closed_when_any_answer_is_private(monkeypatch):
 def test_dns_resolution_returns_only_validated_addresses(monkeypatch):
     """Public DNS answers are normalized and deduplicated."""
     class FakeResolver:
+        def __init__(self, *args, **kwargs):
+            # Match dnspython's Resolver constructor used by production code.
+            pass
+
         timeout = 0
 
         def resolve(self, hostname, record_type, **kwargs):
