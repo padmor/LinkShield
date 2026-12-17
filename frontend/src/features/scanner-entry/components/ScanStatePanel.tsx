@@ -31,7 +31,6 @@ type ScanStatePanelProps = {
   score?: number | null;
   errorMessage?: string;
   inspectionNotice?: string;
-  hasFindings?: boolean;
 };
 
 // Use cautious wording: an automated result is never a guarantee of safety.
@@ -110,8 +109,8 @@ function getScoreContent(score: number) {
     return { title: "Safe", message: "Our checks found no major warning signs.", icon: Check, tone: "green" as const };
   }
   return {
-    title: "Very safe",
-    message: "Our checks found very few or no warning signs. No website can be guaranteed safe.",
+    title: "No obvious threats found",
+    message: "No security findings were detected in the checks that completed. No website can be guaranteed safe.",
     icon: Check,
     tone: "green" as const,
   };
@@ -124,7 +123,6 @@ export function ScanStatePanel({
   score,
   errorMessage,
   inspectionNotice,
-  hasFindings = false,
 }: ScanStatePanelProps) {
   // Show the loading screen while the real API requests are in progress.
   if (state === "loading") {
@@ -208,16 +206,8 @@ export function ScanStatePanel({
           : state === "warning" && hasFindings
             ? panelContent.warning
             : scoreContent ?? panelContent[state as keyof typeof panelContent];
-  // Do not call a partially inspected site safe, even when no warnings were found.
-  const displayContent =
-    (state === "safe" || state === "warning") && !hasFindings && inspectionNotice
-      ? {
-          title: "Checks partly completed",
-          message: "No major warning signs were found in the checks that completed.",
-          icon: Info,
-          tone: "amber" as const,
-        }
-      : content;
+  // Keep inspection coverage separate from the security result status.
+  const displayContent = content;
   const Icon = displayContent.icon;
   const toneClasses = {
     green: {

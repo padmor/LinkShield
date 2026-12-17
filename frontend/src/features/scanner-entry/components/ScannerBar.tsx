@@ -84,19 +84,8 @@ export function ScannerBar() {
       return "inconclusive";
     }
 
-    // Redirect problems are warnings, not proof that the whole scan is inconclusive.
-    if (
-      result.redirects?.status === "unavailable" ||
-      result.redirects?.status === "loop_detected" ||
-      result.redirects?.status === "max_redirects_exceeded" ||
-      result.redirects?.status === "invalid_redirect" ||
-      result.inspectionWarnings.length > 0 ||
-      !result.https?.https_available ||
-      result.https?.certificate?.status !== "valid"
-    ) {
-      return "warning";
-    }
-
+    // Missing optional checks affect coverage, not the security finding status.
+    // Confirmed threats are handled above and reported findings are handled by report.status.
     return "safe";
   };
 
@@ -355,7 +344,6 @@ export function ScannerBar() {
             score={visibleScore}
             errorMessage={errorMessage}
             inspectionNotice={inspectionNotice}
-            hasFindings={Boolean(scanResult?.report.findings.length)}
           />
         </div>
       )}
