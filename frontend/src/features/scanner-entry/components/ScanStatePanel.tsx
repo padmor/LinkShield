@@ -203,7 +203,7 @@ export function ScanStatePanel({
         ? panelContent.inconclusive
         : state.startsWith("password-")
           ? panelContent[state as keyof typeof panelContent]
-          : state === "warning" && hasFindings
+          : state === "warning"
             ? panelContent.warning
             : scoreContent ?? panelContent[state as keyof typeof panelContent];
   // Keep inspection coverage separate from the security result status.
