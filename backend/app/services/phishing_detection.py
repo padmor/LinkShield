@@ -8,6 +8,8 @@ or follows redirects.
 import ipaddress
 from urllib.parse import urlsplit
 
+import tldextract
+
 from app.services.domain_inspection import inspect_domain
 from app.services.https_inspection import inspect_https
 from app.services.brand_impersonation import detect_brand_impersonation
@@ -201,30 +203,19 @@ def _inspect_threat_intelligence(result: dict[str, object]) -> list[dict[str, st
     ]
 
 
-# Public suffixes with multiple labels that are common in supported markets.
-# Unknown multi-label suffixes are not guessed; RDAP is skipped for those hosts.
-_MULTI_LABEL_SUFFIXES = {
-    "ac.uk", "co.uk", "gov.uk", "org.uk", "com.au", "net.au", "org.au",
-    "co.nz", "com.sg", "com.in", "co.in", "co.jp", "com.br", "com.cn",
-    "co.za", "com.gh", "edu.gh", "gov.gh", "org.gh",
-}
+# Use the package's bundled Public Suffix List snapshot; no network refresh occurs.
+_PUBLIC_SUFFIX_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=())
 
 
 def _registered_domain(hostname: str) -> str | None:
-    """Conservatively derive an eTLD+1 for common public suffix structures."""
+    """Derive the eTLD+1 from the bundled public suffix snapshot."""
     try:
         ipaddress.ip_address(hostname)
         return None
     except ValueError:
         pass
-    labels = hostname.lower().rstrip(".").split(".")
-    if len(labels) < 2:
-        return None
-    suffix = ".".join(labels[-2:])
-    if suffix in _MULTI_LABEL_SUFFIXES:
-        return ".".join(labels[-3:]) if len(labels) >= 3 else None
-    return ".".join(labels[-2:])
-
+    extracted = _PUBLIC_SUFFIX_EXTRACTOR(hostname.lower().rstrip("."))
+    return extracted.top_domain_under_public_suffix or None
 
 def _inspect_domain_age(domain: str) -> tuple[str, list[dict[str, str]]]:
     """Convert RDAP registration age into a cautious phishing indicator."""
