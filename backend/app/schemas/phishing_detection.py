@@ -20,6 +20,7 @@ class PhishingFinding(BaseModel):
         "dns",
         "https",
         "threat_intelligence",
+        "brand_impersonation",
     ]
 
     # Severity describes this individual indicator, not an overall security score.
