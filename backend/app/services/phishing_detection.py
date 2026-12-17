@@ -46,6 +46,45 @@ def _finding(
     }
 
 
+def _prioritize_findings(
+    findings: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """Remove duplicate evidence and keep the strongest signals in the report."""
+    severity_rank = {"high": 3, "medium": 2, "low": 1}
+    category_rank = {
+        "threat_intelligence": 0,
+        "brand_impersonation": 1,
+        "credential_form": 2,
+        "script_obfuscation": 3,
+        "page_identity": 4,
+        "dns": 5,
+        "https": 6,
+        "domain_age": 7,
+        "hostname": 8,
+        "domain_structure": 9,
+        "url_pattern": 10,
+    }
+
+    # The same indicator may be reported by more than one inspection stage.
+    unique: dict[tuple[str, str, str], dict[str, str]] = {}
+    for item in findings:
+        key = (
+            item.get("category", ""),
+            item.get("severity", ""),
+            item.get("evidence", "").casefold(),
+        )
+        unique.setdefault(key, item)
+
+    # Retain the most consequential findings before applying the response limit.
+    return sorted(
+        unique.values(),
+        key=lambda item: (
+            -severity_rank.get(item.get("severity", ""), 0),
+            category_rank.get(item.get("category", ""), len(category_rank)),
+        ),
+    )
+
+
 def _inspect_url_patterns(url: str, parsed) -> list[dict[str, str]]:
     """Identify suspicious URL shapes without requesting the submitted URL."""
     findings: list[dict[str, str]] = []
@@ -330,8 +369,8 @@ def detect_phishing(url: str) -> dict[str, object]:
         # Static page inspection is optional and must not crash a URL assessment.
         page_inspection_status = "unavailable"
 
-    # Keep the response bounded even if a DNS provider returns many findings.
-    findings = findings[:_MAX_REPORTED_FINDINGS]
+    # Deduplicate and prioritize evidence so severe findings are not truncated.
+    findings = _prioritize_findings(findings)[:_MAX_REPORTED_FINDINGS]
 
     severity_order = {"low": 1, "medium": 2, "high": 3}
     highest_severity = max(
