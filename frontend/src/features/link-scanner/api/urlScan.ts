@@ -3,7 +3,7 @@
  */
 
 export type PhishingFinding = {
-  category: "url_pattern" | "hostname" | "domain_structure" | "dns" | "https";
+  category: "url_pattern" | "hostname" | "domain_structure" | "dns" | "https" | "threat_intelligence";
   severity: "low" | "medium" | "high";
   description: string;
   evidence: string;
