@@ -1,10 +1,12 @@
 """Detect domains that imitate organisations in the trusted brand registry.
 
-This module performs local hostname analysis only. It does not fetch pages,
-resolve DNS, or make a definitive claim that a domain is malicious.
+This module performs local hostname and optional URL-path analysis only. It
+never fetches pages, resolves DNS, or makes a definitive claim of phishing.
 """
 
-from difflib import SequenceMatcher
+import ipaddress
+import re
+from urllib.parse import unquote, urlsplit
 
 from app.services.brand_domains import (
     _BRAND_DOMAINS,
@@ -12,48 +14,58 @@ from app.services.brand_domains import (
     normalize_hostname,
 )
 
-
-# Map a small set of common Greek/Cyrillic lookalikes to Latin characters.
-# This is a conservative signal, not a complete Unicode-confusables database.
-_CONFUSABLES = str.maketrans(
-    {
-        "а": "a", "с": "c", "е": "e", "і": "i", "ј": "j",
-        "о": "o", "р": "p", "ѕ": "s", "х": "x", "у": "y",
-        "Α": "a", "Β": "b", "Ε": "e", "Ι": "i", "Κ": "k",
-        "Μ": "m", "Ν": "n", "Ο": "o", "Ρ": "p", "Τ": "t",
-        "Χ": "x", "α": "a", "β": "b", "ε": "e", "ι": "i",
-        "κ": "k", "μ": "m", "ν": "n", "ο": "o", "ρ": "p", "τ": "t",
-        "χ": "x",
-    }
-)
-
-# Similarity must be high and there must be a meaningful difference.
+# Map selected Unicode lookalikes. ASCII 0/1 substitutions are applied only
+# during comparison with a known brand, never to the submitted hostname itself.
+_CONFUSABLES = str.maketrans({
+    "а": "a", "с": "c", "е": "e", "і": "i", "ј": "j",
+    "о": "o", "р": "p", "ѕ": "s", "х": "x", "у": "y",
+    "Α": "a", "Β": "b", "Ε": "e", "Ι": "i", "Κ": "k",
+    "Μ": "m", "Ν": "n", "Ο": "o", "Ρ": "p", "Τ": "t",
+    "Χ": "x", "α": "a", "β": "b", "ε": "e", "ι": "i",
+    "κ": "k", "μ": "m", "ν": "n", "ο": "o", "ρ": "p",
+    "τ": "t", "χ": "x",
+})
+_TARGETED_ASCII_CONFUSABLES = str.maketrans({"0": "o", "1": "l"})
 _MIN_SIMILARITY = 0.80
 
 
-def _to_comparable_label(label: str) -> str:
-    """Decode IDNA labels and fold known lookalike characters."""
+def _to_comparable_label(label: str, *, targeted_ascii: bool = False) -> str:
+    """Decode IDN labels and fold supported Unicode confusables."""
     try:
         unicode_label = label.encode("ascii").decode("idna")
     except (UnicodeError, UnicodeDecodeError):
         unicode_label = label
-    return unicode_label.translate(_CONFUSABLES).casefold()
+    comparable = unicode_label.translate(_CONFUSABLES).casefold()
+    if targeted_ascii:
+        comparable = comparable.translate(_TARGETED_ASCII_CONFUSABLES)
+    return comparable
+
+
+def _levenshtein_distance(left: str, right: str) -> int:
+    """Return edit distance using memory bounded by the shorter string."""
+    if len(left) < len(right):
+        left, right = right, left
+    previous = list(range(len(right) + 1))
+    for row, left_char in enumerate(left, start=1):
+        current = [row]
+        for column, right_char in enumerate(right, start=1):
+            current.append(min(
+                current[-1] + 1,
+                previous[column] + 1,
+                previous[column - 1] + (left_char != right_char),
+            ))
+        previous = current
+    return previous[-1]
 
 
 def _similarity(left: str, right: str) -> float:
-    """Return a normalized similarity score between two domain labels."""
-    return SequenceMatcher(None, left, right).ratio()
+    """Return normalized similarity for evidence and ranking."""
+    return 1.0 - (_levenshtein_distance(left, right) / max(len(left), len(right), 1))
 
 
 def _finding(
-    *,
-    brand_name: str,
-    official_domain: str,
-    suspicious_domain: str,
-    match_type: str,
-    severity: str,
-    confidence: str,
-    evidence: str,
+    *, brand_name: str, official_domain: str, suspicious_domain: str,
+    match_type: str, severity: str, confidence: str, evidence: str,
     similarity: float | None = None,
 ) -> dict[str, str | float | None]:
     """Build a consistent, explainable impersonation finding."""
@@ -73,118 +85,98 @@ def _finding(
     }
 
 
-def detect_brand_impersonation(hostname: str) -> list[dict[str, str | float | None]]:
-    """Return suspicious brand-lookalike indicators for a hostname.
+def detect_brand_impersonation(
+    hostname: str, url: str | None = None
+) -> list[dict[str, str | float | None]]:
+    """Return strong brand-lookalike indicators for a hostname and optional URL.
 
-    Official domains and their genuine subdomains are excluded. A finding is
-    returned only when the hostname contains a strong brand-specific signal:
-    a misplaced official domain, an exact brand label on another domain, or
-    a close spelling/lookalike match. Absence of a finding is not proof of safety.
+    URL-path matches are supporting indicators only. Official domains and
+    genuine subdomains are excluded. No finding is proof that a site is safe.
     """
     normalized = normalize_hostname(hostname)
     if normalized is None or find_trusted_brand(normalized) is not None:
         return []
 
     labels = normalized.split(".")
-    comparable_labels = [_to_comparable_label(label) for label in labels]
+    comparable_labels = [_to_comparable_label(label, targeted_ascii=True) for label in labels]
     findings: list[dict[str, str | float | None]] = []
+
+    # Inspect the decoded path only when the supplied URL belongs to this host.
+    path_text = ""
+    if isinstance(url, str):
+        try:
+            parsed = urlsplit(url)
+            url_host = normalize_hostname(parsed.hostname or "")
+            if url_host == normalized and parsed.scheme in {"http", "https"}:
+                path_text = unquote(parsed.path).casefold()
+        except (TypeError, ValueError):
+            path_text = ""
 
     for brand in _BRAND_DOMAINS:
         official_labels = brand.official_domain.split(".")
-        brand_label = _to_comparable_label(official_labels[0])
+        brand_label = _to_comparable_label(official_labels[0], targeted_ascii=True)
+        matched = False
 
-        # A full official domain embedded before another registrable domain
-        # is a common deceptive structure, e.g. paypal.com.attacker.test.
+        # An official domain embedded before an attacker-controlled suffix.
         for index in range(len(labels) - len(official_labels)):
-            if labels[index : index + len(official_labels)] == official_labels:
-                findings.append(
-                    _finding(
-                        brand_name=brand.name,
-                        official_domain=brand.official_domain,
-                        suspicious_domain=normalized,
-                        match_type="misplaced_official_domain",
-                        severity="high",
-                        confidence="high",
-                        evidence=(
-                            f"The official domain {brand.official_domain} appears "
-                            "inside the hostname but is not its ending domain."
-                        ),
-                    )
-                )
+            if labels[index:index + len(official_labels)] == official_labels:
+                findings.append(_finding(
+                    brand_name=brand.name, official_domain=brand.official_domain,
+                    suspicious_domain=normalized, match_type="misplaced_official_domain",
+                    severity="high", confidence="high",
+                    evidence=f"The official domain {brand.official_domain} appears inside the hostname but is not its ending domain.",
+                ))
+                matched = True
                 break
-        else:
-            # Exact brand label on an unrelated domain can be used to mislead.
-            if brand_label in comparable_labels[:-1]:
-                matching_index = comparable_labels[:-1].index(brand_label)
-                original_label = labels[matching_index]
-                is_unicode_lookalike = original_label.startswith("xn--")
-                findings.append(
-                    _finding(
-                        brand_name=brand.name,
-                        official_domain=brand.official_domain,
-                        suspicious_domain=normalized,
-                        match_type=(
-                            "lookalike_domain_label"
-                            if is_unicode_lookalike
-                            else "brand_name_in_untrusted_hostname"
-                        ),
-                        severity="medium",
-                        confidence="medium" if is_unicode_lookalike else "high",
-                        evidence=(
-                            f"The hostname contains a Unicode lookalike of "
-                            f"{brand.name}'s brand label."
-                            if is_unicode_lookalike
-                            else (
-                                f"The hostname contains the exact brand label "
-                                f"{brand_label!r}, but is not under "
-                                f"{brand.official_domain}."
-                            )
-                        ),
-                    )
-                )
-                continue
 
-            # Compare individual labels, avoiding whole-hostname similarity
-            # that can be distorted by attacker-controlled subdomain prefixes.
-            best_match: tuple[float, str] | None = None
+        if not matched and brand_label in comparable_labels[:-1]:
+            matching_index = comparable_labels[:-1].index(brand_label)
+            original_label = labels[matching_index]
+            findings.append(_finding(
+                brand_name=brand.name, official_domain=brand.official_domain,
+                suspicious_domain=normalized,
+                match_type="lookalike_domain_label" if original_label.startswith("xn--") else "brand_name_in_untrusted_hostname",
+                severity="medium", confidence="medium" if original_label.startswith("xn--") else "high",
+                evidence=f"The hostname contains the brand label {brand_label!r}, but is not under {brand.official_domain}.",
+            ))
+            matched = True
+
+        # Compare each DNS label against the brand using edit distance 1–2.
+        if not matched and len(brand_label) > 4:
+            best: tuple[int, str] | None = None
             for original_label, comparable_label in zip(labels, comparable_labels):
-                # Do not treat a brand embedded in a longer unrelated word
-                # (for example, "notgoogle") as a spelling imitation.
-                if (
-                    comparable_label == brand_label
-                    or brand_label in comparable_label
-                    or len(comparable_label) < 4
-                ):
+                if comparable_label == brand_label or brand_label in comparable_label:
                     continue
-                score = _similarity(comparable_label, brand_label)
-                if best_match is None or score > best_match[0]:
-                    best_match = (score, original_label)
+                distance = _levenshtein_distance(comparable_label, brand_label)
+                if distance in {1, 2} and (best is None or distance < best[0]):
+                    best = (distance, original_label)
+            if best is not None:
+                distance, original_label = best
+                score = _similarity(_to_comparable_label(original_label, targeted_ascii=True), brand_label)
+                findings.append(_finding(
+                    brand_name=brand.name, official_domain=brand.official_domain,
+                    suspicious_domain=normalized, match_type="lookalike_domain_label",
+                    severity="medium", confidence="medium",
+                    evidence=f"Domain label {original_label!r} is {distance} edit(s) from the {brand.name} label {brand_label!r}.",
+                    similarity=score,
+                ))
+                matched = True
 
-            if best_match is not None and best_match[0] >= _MIN_SIMILARITY:
-                score, matched_label = best_match
-                findings.append(
-                    _finding(
-                        brand_name=brand.name,
-                        official_domain=brand.official_domain,
-                        suspicious_domain=normalized,
-                        match_type="lookalike_domain_label",
-                        severity="medium",
-                        confidence="medium",
-                        evidence=(
-                            f"Domain label {matched_label!r} resembles the "
-                            f"{brand.name} label {brand_label!r}."
-                        ),
-                        similarity=score,
-                    )
-                )
+        # A protected brand in the URL path on an unrelated domain is a weak,
+        # contextual clue; require a path-segment boundary to avoid substrings.
+        if not matched and path_text:
+            path_brand = re.search(rf"(?<![a-z0-9]){re.escape(brand_label)}(?![a-z0-9])", path_text)
+            if path_brand:
+                findings.append(_finding(
+                    brand_name=brand.name, official_domain=brand.official_domain,
+                    suspicious_domain=normalized, match_type="brand_name_in_url_path",
+                    severity="low", confidence="medium",
+                    evidence=f"The URL path contains the protected brand name {brand.name!r} on a domain outside {brand.official_domain}.",
+                ))
 
-    # Prefer the strongest evidence and keep the output predictable.
-    severity_rank = {"high": 2, "medium": 1}
+    severity_rank = {"high": 2, "medium": 1, "low": 0}
     findings.sort(
-        key=lambda item: (
-            severity_rank[str(item["severity"])],
-            str(item["brand_name"]),
-        ),
+        key=lambda item: (severity_rank[str(item["severity"])], str(item["brand_name"])),
         reverse=True,
     )
     return findings[:5]
