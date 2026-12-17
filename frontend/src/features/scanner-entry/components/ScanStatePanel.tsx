@@ -31,6 +31,7 @@ type ScanStatePanelProps = {
   score?: number | null;
   errorMessage?: string;
   inspectionNotice?: string;
+  hasFindings?: boolean;
 };
 
 // Use cautious wording: an automated result is never a guarantee of safety.
@@ -123,6 +124,7 @@ export function ScanStatePanel({
   score,
   errorMessage,
   inspectionNotice,
+  hasFindings = false,
 }: ScanStatePanelProps) {
   // Show the loading screen while the real API requests are in progress.
   if (state === "loading") {
@@ -203,10 +205,12 @@ export function ScanStatePanel({
         ? panelContent.inconclusive
         : state.startsWith("password-")
           ? panelContent[state as keyof typeof panelContent]
-          : scoreContent ?? panelContent[state as keyof typeof panelContent];
+          : state === "warning" && hasFindings
+            ? panelContent.warning
+            : scoreContent ?? panelContent[state as keyof typeof panelContent];
   // Do not call a partially inspected site safe, even when no warnings were found.
   const displayContent =
-    state === "safe" && inspectionNotice
+    (state === "safe" || state === "warning") && !hasFindings && inspectionNotice
       ? {
           title: "Checks partly completed",
           message: "No major warning signs were found in the checks that completed.",
