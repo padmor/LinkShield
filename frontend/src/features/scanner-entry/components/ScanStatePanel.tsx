@@ -29,8 +29,6 @@ type ScanStatePanelProps = {
   state: ScanPanelState;
   website?: string;
   score?: number | null;
-  findings?: string[];
-  advice?: string;
   errorMessage?: string;
 };
 
@@ -122,8 +120,6 @@ export function ScanStatePanel({
   state,
   website,
   score,
-  findings = [],
-  advice,
   errorMessage,
 }: ScanStatePanelProps) {
   // Show the loading screen while the real API requests are in progress.
