@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -50,8 +49,8 @@ const panelContent = {
     tone: "amber",
   },
   inconclusive: {
-    title: "Scan Was Inconclusive",
-    message: "There was not enough reliable information to complete the assessment.",
+    title: "Could not check",
+    message: "We could not check this website properly. Please try again later.",
     icon: Info,
     tone: "amber",
   },
@@ -81,6 +80,43 @@ const panelContent = {
   },
 } as const;
 
+// Match every score range to a short warning that is easy to understand.
+function getScoreContent(score: number) {
+  if (score <= 10) {
+    return { title: "Very dangerous", message: "Do not open this website.", icon: ShieldX, tone: "red" as const };
+  }
+  if (score <= 20) {
+    return { title: "Extremely dangerous", message: "Stay away from this website.", icon: ShieldX, tone: "red" as const };
+  }
+  if (score <= 30) {
+    return { title: "Highly dangerous", message: "Do not share any information on this website.", icon: ShieldX, tone: "red" as const };
+  }
+  if (score <= 40) {
+    return { title: "Dangerous", message: "This website has serious warning signs.", icon: ShieldX, tone: "red" as const };
+  }
+  if (score <= 50) {
+    return { title: "Very risky", message: "Avoid entering personal details on this website.", icon: AlertTriangle, tone: "amber" as const };
+  }
+  if (score <= 60) {
+    return { title: "Risky", message: "Be careful before continuing.", icon: AlertTriangle, tone: "amber" as const };
+  }
+  if (score <= 70) {
+    return { title: "Caution", message: "Some concerns remain. Be careful before continuing.", icon: AlertTriangle, tone: "amber" as const };
+  }
+  if (score <= 80) {
+    return { title: "Low risk", message: "No major warning signs were found, but stay alert.", icon: Info, tone: "amber" as const };
+  }
+  if (score <= 90) {
+    return { title: "Safe", message: "Our checks found no major warning signs.", icon: Check, tone: "green" as const };
+  }
+  return {
+    title: "Very safe",
+    message: "Our checks found very few or no warning signs. No website can be guaranteed safe.",
+    icon: Check,
+    tone: "green" as const,
+  };
+}
+
 // Render loading, input errors, or a result supplied by the scanner flow.
 export function ScanStatePanel({
   state,
@@ -90,8 +126,6 @@ export function ScanStatePanel({
   advice,
   errorMessage,
 }: ScanStatePanelProps) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
-
   // Show the loading screen while the real API requests are in progress.
   if (state === "loading") {
     return (
@@ -153,8 +187,22 @@ export function ScanStatePanel({
     );
   }
 
-  // Apply the colour and icon that match the selected report outcome.
-  const content = panelContent[state];
+  // Use plain language for link results, based on the returned score.
+  const scoreContent =
+    typeof score === "number" ? getScoreContent(score) : null;
+  const content =
+    state === "dangerous"
+      ? {
+          title: "Dangerous",
+          message: "Do not open this website. We found a serious warning sign.",
+          icon: ShieldX,
+          tone: "red" as const,
+        }
+      : state === "inconclusive"
+        ? panelContent.inconclusive
+        : state.startsWith("password-")
+          ? panelContent[state as keyof typeof panelContent]
+          : scoreContent ?? panelContent[state];
   const Icon = content.icon;
   const toneClasses = {
     green: {
@@ -209,36 +257,6 @@ export function ScanStatePanel({
         </p>
       )}
 
-      {(findings.length > 0 || advice) && (
-        <div className={`mt-5 border-t pt-4 text-left ${toneClasses.divider}`}>
-          <button
-            type="button"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((open) => !open)}
-            className="mx-auto flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-slate-900 hover:bg-white/60 focus-visible:outline"
-          >
-            {detailsOpen ? "Hide Details" : "View Details"}
-            <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
-          </button>
-
-          {detailsOpen && (
-            <div className="mt-3 space-y-3 text-sm text-slate-800">
-              {findings.length > 0 && (
-                <ul className="list-disc space-y-2 pl-5">
-                  {findings.map((finding, index) => (
-                    <li key={`${index}-${finding}`}>{finding}</li>
-                  ))}
-                </ul>
-              )}
-              {advice && (
-                <p>
-                  <span className="font-semibold">Our Advice:</span> {advice}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       <p className="mt-4 text-xs text-slate-600">
         Automated checks cannot guarantee that a website is safe.
