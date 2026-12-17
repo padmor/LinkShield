@@ -30,6 +30,7 @@ type ScanStatePanelProps = {
   website?: string;
   score?: number | null;
   errorMessage?: string;
+  inspectionNotice?: string;
 };
 
 // Use cautious wording: an automated result is never a guarantee of safety.
@@ -121,6 +122,7 @@ export function ScanStatePanel({
   website,
   score,
   errorMessage,
+  inspectionNotice,
 }: ScanStatePanelProps) {
   // Show the loading screen while the real API requests are in progress.
   if (state === "loading") {
@@ -202,7 +204,17 @@ export function ScanStatePanel({
         : state.startsWith("password-")
           ? panelContent[state as keyof typeof panelContent]
           : scoreContent ?? panelContent[state as keyof typeof panelContent];
-  const Icon = content.icon;
+  // Do not call a partially inspected site safe, even when no warnings were found.
+  const displayContent =
+    state === "safe" && inspectionNotice
+      ? {
+          title: "Checks partly completed",
+          message: "No major warning signs were found in the checks that completed.",
+          icon: Info,
+          tone: "amber" as const,
+        }
+      : content;
+  const Icon = displayContent.icon;
   const toneClasses = {
     green: {
       panel: "border-green-100 bg-green-50",
@@ -222,7 +234,7 @@ export function ScanStatePanel({
       title: "text-red-950",
       score: "bg-red-100 text-red-900",
     },
-  }[content.tone];
+  }[displayContent.tone];
 
   return (
     <section
@@ -237,9 +249,12 @@ export function ScanStatePanel({
         id="scan-result-title"
         className={`mt-4 text-xl font-semibold tracking-tight sm:text-2xl ${toneClasses.title}`}
       >
-        {content.title}
+        {displayContent.title}
       </h2>
-      <p className="mt-2 text-sm text-slate-700 sm:text-base">{content.message}</p>
+      <p className="mt-2 text-sm text-slate-700 sm:text-base">{displayContent.message}</p>
+      {inspectionNotice && (
+        <p className="mt-2 text-sm font-medium text-amber-900">{inspectionNotice}</p>
+      )}
 
       {typeof score === "number" && (
         <p className={`mx-auto mt-4 inline-flex rounded-lg px-4 py-2 text-lg font-semibold tabular-nums ${toneClasses.score}`}>
