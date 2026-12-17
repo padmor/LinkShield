@@ -6,7 +6,7 @@ values, submits forms, follows form actions, or executes page scripts.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from html.parser import HTMLParser
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -18,10 +18,6 @@ _MAX_FIELDS_PER_FORM = 30
 _MAX_TEXT_CHARS = 256
 _MAX_ACTION_URL_CHARS = 2_048
 
-_SENSITIVE_TYPES = {
-    "password": "password",
-    "email": "email",
-}
 _USERNAME_TERMS = ("username", "user name", "user id", "login id")
 _PAYMENT_TERMS = (
     "card number", "credit card", "debit card", "cardholder",
@@ -78,7 +74,7 @@ class FormCredentialInspection:
 
 def _clean(value: str, limit: int = _MAX_TEXT_CHARS) -> str:
     """Collapse untrusted markup text and cap the retained length."""
-    return re.sub(r"\\s+", " ", value).strip()[:limit]
+    return re.sub(r"\s+", " ", value).strip()[:limit]
 
 
 def _normalized_host(url: str) -> str:
@@ -187,7 +183,14 @@ class _FormParser(HTMLParser):
                 "fields_truncated": False,
             }
             self.forms.append(self.current_form)
-        elif tag in {"input", "select", "textarea"} and self.current_form is not None:
+        elif (
+            tag in {"input", "select", "textarea"}
+            and self.current_form is not None
+            and not (
+                tag == "input"
+                and attributes.get("type", "text").lower() in {"submit", "image", "button"}
+            )
+        ):
             if len(self.current_form["fields"]) >= _MAX_FIELDS_PER_FORM:
                 self.current_form["fields_truncated"] = True
                 return
@@ -209,9 +212,8 @@ class _FormParser(HTMLParser):
                 self.current_button = []
         elif tag == "input" and self.current_form is not None:
             if attributes.get("type", "").lower() == "submit":
-                self.current_form["submit_text"].append(
-                    _clean(attributes.get("value", "Submit"))
-                )
+                # Do not inspect the input value; use a neutral button label.
+                self.current_form["submit_text"].append("Submit")
 
     def handle_endtag(self, tag: str) -> None:
         if self.suppressed_depth:
