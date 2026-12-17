@@ -35,14 +35,14 @@ type ScanStatePanelProps = {
 // Use cautious wording: an automated result is never a guarantee of safety.
 const panelContent = {
   safe: {
-    title: "No Obvious Threats Found",
-    message: "The checks completed did not identify obvious phishing indicators.",
+    title: "No major warning signs found",
+    message: "We did not find major reasons to avoid this website.",
     icon: Check,
     tone: "green",
   },
   warning: {
-    title: "Proceed with Caution",
-    message: "The scan found indicators that deserve review before you continue.",
+    title: "Be careful",
+    message: "Some things about this website may not be safe.",
     icon: AlertTriangle,
     tone: "amber",
   },
@@ -53,8 +53,8 @@ const panelContent = {
     tone: "amber",
   },
   dangerous: {
-    title: "This Link Looks Risky",
-    message: "The scan found high-risk indicators associated with this link.",
+    title: "Dangerous",
+    message: "Do not open this website. We found a serious warning sign.",
     icon: ShieldX,
     tone: "red",
   },
@@ -254,7 +254,7 @@ export function ScanStatePanel({
       )}
 
       <p className="mt-4 text-xs text-slate-600">
-        Automated checks cannot guarantee that a website is safe.
+        No website is guaranteed to be safe.
       </p>
     </section>
   );
