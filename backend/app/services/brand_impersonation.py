@@ -146,9 +146,12 @@ def detect_brand_impersonation(
         if not matched and len(brand_label) > 4:
             best: tuple[int, str] | None = None
             for original_label, comparable_label in zip(labels, targeted_labels):
-                if comparable_label == brand_label and original_label == brand_label or brand_label in comparable_label and comparable_label != brand_label:
+                if comparable_label == brand_label and original_label == brand_label:
                     continue
-                distance = _levenshtein_distance(comparable_label, brand_label)
+                if brand_label in comparable_label and comparable_label != brand_label:
+                    continue
+                # A targeted 0/1 substitution is itself one strong edit signal.
+                distance = 1 if comparable_label == brand_label else _levenshtein_distance(comparable_label, brand_label)
                 if distance in {1, 2} and (best is None or distance < best[0]):
                     best = (distance, original_label)
             if best is not None:
