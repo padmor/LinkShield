@@ -87,3 +87,42 @@ def test_finding_includes_actionable_evidence_and_official_domain():
     assert finding["severity"] == "medium"
     assert finding["confidence"] == "medium"
     assert finding["evidence"]
+
+
+
+@pytest.mark.parametrize(
+    "hostname",
+    [
+        "micros0ft.com",
+        "paypa1.com",
+        "microsft.com",
+        "microsooft.com",
+    ],
+)
+def test_detects_one_or_two_edit_lookalike_labels(hostname):
+    """One- and two-character spelling changes are detected conservatively."""
+    findings = detect_brand_impersonation(hostname)
+    assert findings
+    assert any(item["match_type"] == "lookalike_domain_label" for item in findings)
+
+
+def test_detects_protected_brand_in_url_path_on_unrelated_domain():
+    """A brand claim in the path is surfaced as a low-severity clue."""
+    findings = detect_brand_impersonation(
+        "example.net", "https://example.net/login/paypal/verify"
+    )
+    paypal = next(item for item in findings if item["brand_name"] == "PayPal")
+    assert paypal["match_type"] == "brand_name_in_url_path"
+    assert paypal["severity"] == "low"
+
+
+def test_decodes_punycode_and_detects_unicode_brand_lookalike():
+    """A Unicode lookalike is detected whether supplied as Unicode or punycode."""
+    unicode_hostname = "gοogle.com"
+    punycode_hostname = unicode_hostname.encode("idna").decode("ascii")
+    findings = detect_brand_impersonation(punycode_hostname)
+    assert any(
+        item["brand_name"] == "Google"
+        and item["match_type"] == "lookalike_domain_label"
+        for item in findings
+    )
