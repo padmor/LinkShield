@@ -21,6 +21,7 @@ class PhishingFinding(BaseModel):
         "https",
         "threat_intelligence",
         "brand_impersonation",
+        "domain_age",
     ]
 
     # Severity describes this individual indicator, not an overall security score.
@@ -48,6 +49,9 @@ class PhishingDetectionResponse(BaseModel):
 
     # Expose provider availability so an inconclusive lookup is not mistaken for safety.
     threat_intelligence_status: Literal["match", "no_match", "unavailable"] = "unavailable"
+
+    # RDAP is optional; unsupported TLDs and provider outages remain non-fatal.
+    domain_registration_status: Literal["available", "unavailable"] = "unavailable"
 
     # Remind clients that absence of indicators is not proof of safety.
     message: str = (
