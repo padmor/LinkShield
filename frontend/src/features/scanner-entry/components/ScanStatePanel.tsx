@@ -18,6 +18,7 @@ type ScanStatePanelProps = {
   scoreConfidence?: "low" | "medium" | "high" | "unknown";
   errorMessage?: string;
   inspectionNotice?: string;
+  inspectionCoverage?: "complete" | "partial" | "limited";
 };
 
 const panelContent = {
@@ -82,7 +83,7 @@ function getRiskContent(riskLevel: ScanStatePanelProps["riskLevel"]) {
 
 export function ScanStatePanel({
   state, website, riskScore, riskLevel, scoreConfidence,
-  errorMessage, inspectionNotice,
+  errorMessage, inspectionNotice, inspectionCoverage,
 }: ScanStatePanelProps) {
   if (state === "loading") {
     return (
@@ -112,11 +113,21 @@ export function ScanStatePanel({
     );
   }
 
-  const content = state.startsWith("password-")
+  const requiredChecksIncomplete = inspectionCoverage !== "complete";
+  const baseContent = state.startsWith("password-")
     ? panelContent[state as keyof typeof panelContent]
     : state === "inconclusive"
       ? panelContent.inconclusive
       : getRiskContent(riskLevel);
+  // Missing required evidence must not be presented as a complete safety assessment.
+  const content = state === "safe" && requiredChecksIncomplete
+    ? {
+        title: "Assessment incomplete",
+        message: "Not all required security checks could be completed. We cannot confirm this website is safe.",
+        icon: Info,
+        tone: "amber" as const,
+      }
+    : baseContent;
   const Icon = content.icon;
   const toneClasses = {
     green: { panel: "border-green-100 bg-green-50", icon: "bg-green-600 text-white", title: "text-green-950", score: "text-green-700" },
@@ -125,7 +136,7 @@ export function ScanStatePanel({
   }[content.tone];
 
   // The API continues to report risk. Convert it only for the user-facing safety percentage.
-  const safetyScore = typeof riskScore === "number"
+  const safetyScore = typeof riskScore === "number" && !requiredChecksIncomplete
     ? Math.max(0, Math.min(100, 100 - riskScore))
     : null;
 
