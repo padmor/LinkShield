@@ -71,8 +71,6 @@ export type RedirectInspectionResponse = {
 
 export type LinkScanResponse = {
   report: SecurityReportResponse;
-  domain: DomainInspectionResponse | null;
-  https: HttpsInspectionResponse | null;
   redirects: RedirectInspectionResponse | null;
   inspectionWarnings: string[];
 };
@@ -142,20 +140,20 @@ export async function scanUrl(url: string): Promise<LinkScanResponse> {
 
   const validated = (await validationResponse.json()) as UrlSubmissionResponse;
   const normalizedUrl = validated.normalized_url;
-  const [report, domain, https, redirects] = await Promise.all([
-    postJson<SecurityReportResponse>("report", normalizedUrl),
-    optionalInspection<DomainInspectionResponse>("domain", normalizedUrl),
-    optionalInspection<HttpsInspectionResponse>("https", normalizedUrl),
-    optionalInspection<RedirectInspectionResponse>("redirects", normalizedUrl),
-  ]);
+  // The combined report already performs DNS and TLS checks. Do not repeat them
+  // through separate endpoints during the same scan.
+  const report = await postJson<SecurityReportResponse>("report", normalizedUrl);
+
+  // Redirect inspection remains optional and runs after the main report to avoid
+  // competing with its network checks for backend resources.
+  const redirects = await optionalInspection<RedirectInspectionResponse>(
+    "redirects",
+    normalizedUrl,
+  );
 
   return {
     report,
-    domain: domain.result,
-    https: https.result,
     redirects: redirects.result,
-    inspectionWarnings: [domain.warning, https.warning, redirects.warning].filter(
-      (warning): warning is string => warning !== null,
-    ),
+    inspectionWarnings: redirects.warning ? [redirects.warning] : [],
   };
 }
