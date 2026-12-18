@@ -45,19 +45,11 @@ export function ScannerBar() {
   // The report's risk level is authoritative; optional checks do not change it.
   const getLinkPanelState = (result: LinkScanResponse): ScanPanelState => {
     const report = result.report;
-    const certificateStatus = result.https?.certificate?.status;
     const hasBlockedRedirect = result.redirects?.redirects.some(
       (hop) => hop.destination_validation === "blocked",
     );
-    const hasUnsafeAddress = result.domain?.ip_assessment.some(
-      (address) => !address.is_global,
-    );
 
-    if (
-      hasUnsafeAddress ||
-      hasBlockedRedirect ||
-      ["expired", "hostname_mismatch", "untrusted", "not_yet_valid"].includes(certificateStatus ?? "")
-    ) return "dangerous";
+    if (hasBlockedRedirect) return "dangerous";
 
     if (report.status === "inconclusive" || report.risk_score === null) return "inconclusive";
     if (report.risk_level === "critical" || report.risk_level === "high") return "dangerous";
@@ -138,8 +130,6 @@ export function ScannerBar() {
   const hasIncompleteSupportingChecks = Boolean(
     scanResult && (
       scanResult.inspectionWarnings.length > 0 ||
-      !scanResult.https?.https_available ||
-      scanResult.https?.certificate?.status !== "valid" ||
       !scanResult.redirects ||
       scanResult.redirects.status !== "completed"
     )
