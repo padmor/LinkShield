@@ -239,6 +239,7 @@ export function ScannerBar() {
             scoreConfidence={visibleScoreConfidence}
             errorMessage={errorMessage}
             inspectionNotice={inspectionNotice}
+            inspectionCoverage={scanResult?.report.inspection_coverage}
           />
         </div>
       )}
