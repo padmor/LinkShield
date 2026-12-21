@@ -32,6 +32,41 @@ class StaticPageInspection:
 
     status: str
     findings: tuple[dict[str, str], ...]
+    unavailable_reason: str | None = None
+    unavailable_message: str | None = None
+
+
+_UNAVAILABLE_MESSAGES = {
+    "dns_lookup_failed": "LinkShield could not find the website.",
+    "dns_no_public_address": "LinkShield could not find a public website address.",
+    "connection_timeout": "The website did not respond in time.",
+    "connection_failed": "LinkShield could not connect to the website.",
+    "tls_error": "LinkShield could not verify the website's secure connection.",
+    "unsupported_content": "The website did not provide a page format LinkShield can check.",
+    "unsupported_response": "The website uses a page format LinkShield cannot check yet.",
+    "access_blocked": "The website did not allow LinkShield to view its page.",
+    "response_too_large": "The website page was too large for LinkShield to check safely.",
+    "invalid_response": "The website returned information LinkShield could not read.",
+    "redirect_restricted": "The website redirected in a way LinkShield could not safely follow.",
+    "unsafe_destination": "LinkShield stopped because the website led to an address it cannot safely check.",
+    "unsupported_port": "The website uses an address LinkShield does not check.",
+    "invalid_url": "The website address could not be checked.",
+    "fetch_failed": "LinkShield could not check the website page.",
+    "scanner_error": "LinkShield could not complete this page check because of an internal problem.",
+}
+
+
+def _unavailable(reason: str) -> StaticPageInspection:
+    """Return a safe explanation without exposing network or server details."""
+    return StaticPageInspection(
+        status="unavailable",
+        findings=(),
+        unavailable_reason=reason,
+        unavailable_message=_UNAVAILABLE_MESSAGES.get(
+            reason,
+            _UNAVAILABLE_MESSAGES["scanner_error"],
+        ),
+    )
 
 
 class _InlineScriptParser(HTMLParser):
@@ -149,11 +184,13 @@ def inspect_public_page(
         fetched = fetch_public_html(url)
         page = inspect_page_content(fetched.html, fetched.final_url)
         forms = inspect_form_credentials(fetched.html, fetched.final_url)
-    except (SafeFetchError, ValueError, OSError, TimeoutError):
-        return StaticPageInspection(status="unavailable", findings=())
+    except SafeFetchError as exc:
+        return _unavailable(exc.reason)
+    except (ValueError, OSError, TimeoutError):
+        return _unavailable("fetch_failed")
     except Exception:
         # A provider or parser failure is missing evidence, never proof of safety.
-        return StaticPageInspection(status="unavailable", findings=())
+        return _unavailable("scanner_error")
 
     hostname = (urlsplit(fetched.final_url).hostname or "").lower()
     findings: list[dict[str, str]] = []
