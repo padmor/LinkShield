@@ -61,8 +61,8 @@ def test_brand_impersonation_regression_corpus_tracks_false_positives_and_negati
     cases = json.loads(_CORPUS_PATH.read_text(encoding="utf-8"))
     metrics = _classification_metrics(cases)
 
-    assert metrics["false_positives"] == 0
-    assert metrics["false_negatives"] == 0
+    assert metrics["false_positive"] == 0
+    assert metrics["false_negative"] == 0
     assert metrics["accuracy"] == 1.0
     assert metrics["precision"] == 1.0
     assert metrics["recall"] == 1.0
