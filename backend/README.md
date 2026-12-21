@@ -54,3 +54,17 @@ py -m uvicorn app.main:app --app-dir backend --reload
 The URL submission stage does not visit the submitted website, resolve DNS, follow redirects, or declare a URL safe. Network inspections use bounded timeouts and public-address validation. The API does not execute page scripts or submit forms.
 
 A successful API startup does not prove that Neon is connected. The database health endpoint must return `{"status":"ok","database":"connected"}` to verify the runtime connection. The endpoint never returns connection details.
+
+## Threat intelligence coverage
+
+LinkShield currently uses PhishTank for live phishing URL lookups.
+
+- A positive result is accepted only when the URL is listed, community verified, and currently valid.
+- Matches are recorded as exact URL matches with the provider name and lookup time.
+- A provider timeout, invalid response, or rate limit is reported as unavailable. PhishTank documents HTTP 509 for rate limiting.
+- A no match means only that PhishTank did not confirm the submitted URL. It does not mean the website is safe.
+- Configure `PHISHTANK_APP_KEY` in the local environment to use an application key and improve the provider's request allowance. Never commit the key.
+
+PhishTank permits commercial and non-commercial use of its API data, subject to its terms. Its community coverage is not exhaustive, so LinkShield combines provider results with independent domain, identity, and static page evidence.
+
+Other feeds are not treated as interchangeable phishing sources. For example, URLhaus focuses on active malware distribution and explicitly excludes phishing submissions. A broader paid source such as Google Web Risk should only be enabled after its API costs, credentials, privacy handling, and expected request volume are configured and reviewed.
