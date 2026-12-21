@@ -68,3 +68,13 @@ LinkShield currently uses PhishTank for live phishing URL lookups.
 PhishTank permits commercial and non-commercial use of its API data, subject to its terms. Its community coverage is not exhaustive, so LinkShield combines provider results with independent domain, identity, and static page evidence.
 
 Other feeds are not treated as interchangeable phishing sources. For example, URLhaus focuses on active malware distribution and explicitly excludes phishing submissions. A broader paid source such as Google Web Risk should only be enabled after its API costs, credentials, privacy handling, and expected request volume are configured and reviewed.
+
+## Link-security regression validation
+
+Run the reviewed offline hostname-impersonation corpus from the repository root:
+
+```powershell
+py -m pytest backend/tests/test_security_regression_corpus.py
+```
+
+The corpus records expected classifications, evidence notes, source kinds, and review dates. Its legitimate cases use domains listed in LinkShield's brand registry; its impersonation cases are synthetic examples and are not claims about live malicious websites. The regression test reports false positives, false negatives, accuracy, precision, recall, and specificity through its internal metric calculation. A perfect result on this small, curated corpus is a regression check only, not a measured estimate of real-world detection accuracy. Live malicious-site coverage still depends on current threat-intelligence sources and independently verified samples.

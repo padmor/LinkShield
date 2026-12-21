@@ -70,5 +70,284 @@
     "source_kind": "synthetic_control",
     "evidence": "Unrelated hostname without a protected brand claim.",
     "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_apple",
+    "host": "apple.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_amazon",
+    "host": "amazon.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_paypal",
+    "host": "paypal.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_facebook",
+    "host": "facebook.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_instagram",
+    "host": "instagram.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_whatsapp",
+    "host": "whatsapp.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_netflix",
+    "host": "netflix.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_linkedin",
+    "host": "linkedin.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_absa_ghana",
+    "host": "absa.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_access_bank_ghana",
+    "host": "accessbankplc.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_adb_ghana",
+    "host": "agricbank.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_bank_of_africa_ghana",
+    "host": "boaghana.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_calbank",
+    "host": "calbank.net",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_cbg_ghana",
+    "host": "cbg.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_ecobank",
+    "host": "ecobank.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_fidelity_ghana",
+    "host": "fidelitybank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_first_atlantic_ghana",
+    "host": "firstatlanticbank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_fbn_ghana",
+    "host": "fbnbankghana.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_fnb_ghana",
+    "host": "firstnationalbank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_gcb_ghana",
+    "host": "gcbbank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_gtb_ghana",
+    "host": "gtbghana.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_nib_ghana",
+    "host": "nib-ghana.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_omnibsic_ghana",
+    "host": "omnibsic.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_prudential_ghana",
+    "host": "prudentialbank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_republic_ghana",
+    "host": "republicghana.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_societe_generale_ghana",
+    "host": "societegenerale.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_stanbic_ghana",
+    "host": "stanbicbank.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_standard_chartered",
+    "host": "sc.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_uba",
+    "host": "ubagroup.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_umb_ghana",
+    "host": "myumbbank.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_zenith_ghana",
+    "host": "zenithbank.com.gh",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_registry_reference",
+    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "reviewed_at": "2026-12-21"
   }
 ]
