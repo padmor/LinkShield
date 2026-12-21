@@ -23,6 +23,10 @@ export type SecurityReportResponse = {
   completed_checks: number;
   total_checks: number;
   unavailable_checks: Array<"threat_intelligence" | "domain_registration" | "website_content">;
+  threat_intelligence_source: string | null;
+  threat_intelligence_match_scope: "exact_url" | null;
+  threat_intelligence_checked_at: string | null;
+  threat_intelligence_unavailable_reason: "rate_limited" | "provider_error" | "provider_unavailable" | "invalid_response" | null;
   confirmed_threats: number;
   suspicious_indicators: number;
   duplicate_findings_removed: number;
