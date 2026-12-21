@@ -85,6 +85,8 @@ def build_security_report(
         completed_checks=scoring["completed_checks"],
         total_checks=scoring["total_checks"],
         unavailable_checks=scoring["unavailable_checks"],
+        website_content_unavailable_reason=phishing_result.get("static_page_inspection_reason"),
+        website_content_unavailable_message=phishing_result.get("static_page_inspection_message"),
         threat_intelligence_source=phishing_result.get("threat_intelligence_source"),
         threat_intelligence_match_scope=phishing_result.get("threat_intelligence_match_scope"),
         threat_intelligence_checked_at=phishing_result.get("threat_intelligence_checked_at"),

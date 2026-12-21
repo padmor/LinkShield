@@ -141,9 +141,11 @@ export function ScannerBar() {
   const inspectionNotice =
     !hasIncompleteInspection || !scanResult
       ? undefined
-      : scanResult.report.inspection_coverage === "limited"
-        ? "Several checks could not be completed. Treat this result as incomplete."
-        : "Some checks could not be completed. This lowers assessment confidence, not the risk index.";
+      : scanResult.report.website_content_unavailable_message
+        ? scanResult.report.website_content_unavailable_message
+        : scanResult.report.inspection_coverage === "limited"
+          ? "Several checks could not be completed. Treat this result as incomplete."
+          : "Some checks could not be completed. This lowers assessment confidence, not the risk index.";
 
   return (
     <div className="w-full">

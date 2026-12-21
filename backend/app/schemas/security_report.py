@@ -38,6 +38,8 @@ class SecurityReportResponse(BaseModel):
     unavailable_checks: list[
         Literal["threat_intelligence", "domain_registration", "website_content"]
     ] = Field(default_factory=list)
+    website_content_unavailable_reason: str | None = None
+    website_content_unavailable_message: str | None = None
 
     threat_intelligence_source: str | None = None
     threat_intelligence_match_scope: Literal["exact_url"] | None = None

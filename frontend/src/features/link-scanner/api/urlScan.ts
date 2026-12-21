@@ -23,6 +23,8 @@ export type SecurityReportResponse = {
   completed_checks: number;
   total_checks: number;
   unavailable_checks: Array<"threat_intelligence" | "domain_registration" | "website_content">;
+  website_content_unavailable_reason: string | null;
+  website_content_unavailable_message: string | null;
   threat_intelligence_source: string | null;
   threat_intelligence_match_scope: "exact_url" | null;
   threat_intelligence_checked_at: string | null;

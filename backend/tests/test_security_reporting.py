@@ -109,3 +109,18 @@ def test_report_preserves_threat_intelligence_source_details():
 
     assert report.threat_intelligence_source == "PhishTank"
     assert report.threat_intelligence_checked_at == "2026-12-21T12:00:00+00:00"
+
+
+def test_report_preserves_page_inspection_failure_explanation():
+    """The combined report keeps the safe reason for an unavailable page check."""
+    report = build_security_report({
+        "url": "https://example.com/",
+        "status": "no_obvious_threat",
+        "findings": [],
+        "static_page_inspection_status": "unavailable",
+        "static_page_inspection_reason": "connection_timeout",
+        "static_page_inspection_message": "The website did not respond in time.",
+    })
+
+    assert report.website_content_unavailable_reason == "connection_timeout"
+    assert report.website_content_unavailable_message == "The website did not respond in time."
