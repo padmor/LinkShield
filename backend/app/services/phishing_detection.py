@@ -176,24 +176,23 @@ def _inspect_hostname(hostname: str) -> list[dict[str, str]]:
     return findings
 
 
-def _inspect_dns(domain_result: dict[str, object]) -> list[dict[str, str]]:
-    """Turn non-public DNS answers into an explicit warning."""
-    findings: list[dict[str, str]] = []
+def _has_usable_public_dns(domain_result: dict[str, object]) -> bool:
+    """Return whether every resolved address is public and safe to inspect.
+
+    Private or reserved DNS answers can result from split-horizon DNS,
+    corporate networks, or local resolver behaviour. They must block network
+    fetching, but they are not evidence that the website is a scam.
+    """
     assessments = domain_result.get("ip_assessment", [])
+    if not isinstance(assessments, list) or not assessments:
+        return False
 
-    if isinstance(assessments, list):
-        for assessment in assessments:
-            if isinstance(assessment, dict) and assessment.get("is_global") is False:
-                findings.append(
-                    _finding(
-                        "dns",
-                        "high",
-                        "The domain has a DNS answer that is not globally routable.",
-                        str(assessment.get("address", "Non-public DNS address")),
-                    )
-                )
-
-    return findings
+    # A mixed public/private answer is not usable because safe fetching rejects
+    # the entire destination set rather than choosing only the public address.
+    return all(
+        isinstance(item, dict) and item.get("is_global") is True
+        for item in assessments
+    )
 
 
 def _inspect_tls(tls_result: dict[str, object]) -> list[dict[str, str]]:
@@ -340,7 +339,6 @@ def detect_phishing(url: str) -> dict[str, object]:
     # local URL checks and the other inspection can still provide useful evidence.
     try:
         domain_result = inspect_domain(hostname)
-        findings.extend(_inspect_dns(domain_result))
     except Exception:
         domain_result = None
 
@@ -402,9 +400,10 @@ def detect_phishing(url: str) -> dict[str, object]:
             and domain_result["records"][record_type].get("status") == "found"
             for record_type in ("A", "AAAA")
         )
+        or not _has_usable_public_dns(domain_result)
         or tls_result.get("connection", {}).get("status") not in {"connected", "error"}
     ):
-        # Missing threat-intelligence, DNS, or TLS evidence is never a clean verdict.
+        # Missing or unsafe-to-fetch DNS/TLS evidence is never a clean verdict.
         status = "inconclusive"
         risk_level = "unknown"
     else:

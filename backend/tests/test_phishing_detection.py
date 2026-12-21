@@ -115,20 +115,36 @@ def test_detect_phishing_flags_punycode_and_deep_hostname(monkeypatch):
     assert "domain_structure" in categories
 
 
-def test_detect_phishing_flags_non_public_dns_answer(monkeypatch):
-    """A non-public DNS answer is reported as high-severity evidence."""
+def test_non_public_dns_answer_makes_inspection_inconclusive_not_malicious(monkeypatch):
+    """Private DNS can be local resolver behaviour, not evidence of a scam."""
     monkeypatch.setattr(
         service,
         "inspect_domain",
-        lambda domain: _domain_result("10.0.0.8"),
+        lambda domain: _domain_result("192.168.0.52"),
     )
     monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
 
-    result = service.detect_phishing("https://example.com/")
+    result = service.detect_phishing("https://ucc.edu.gh/")
 
-    assert result["status"] == "suspicious"
-    assert result["risk_level"] == "high"
-    assert any(item["category"] == "dns" for item in result["findings"])
+    assert result["status"] == "inconclusive"
+    assert result["risk_level"] == "unknown"
+    assert not any(item["category"] == "dns" for item in result["findings"])
+
+
+def test_mixed_public_and_private_dns_answers_are_not_usable(monkeypatch):
+    """A mixed answer set remains blocked and cannot produce a clean verdict."""
+    result = _domain_result()
+    result["ip_assessment"] = [
+        {"address": "93.184.216.34", "version": 4, "is_global": True},
+        {"address": "192.168.0.52", "version": 4, "is_global": False},
+    ]
+    monkeypatch.setattr(service, "inspect_domain", lambda domain: result)
+    monkeypatch.setattr(service, "inspect_https", lambda domain: _tls_result())
+
+    assessment = service.detect_phishing("https://example.com/")
+
+    assert assessment["status"] == "inconclusive"
+    assert assessment["risk_level"] == "unknown"
 
 
 def test_detect_phishing_flags_certificate_verification_failure(monkeypatch):
