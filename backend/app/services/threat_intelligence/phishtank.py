@@ -78,7 +78,7 @@ def check_url(url: str) -> dict[str, Any]:
         body = response.json()
     except httpx.HTTPStatusError as exc:
         # Preserve rate limiting as a distinct unavailable reason for diagnostics.
-        reason = "rate_limited" if exc.response.status_code == 429 else "provider_error"
+        reason = "rate_limited" if exc.response.status_code in {429, 509} else "provider_error"
         return {
             "status": "unavailable", "source": "PhishTank",
             "reason": reason, "checked_at": checked_at,

@@ -127,13 +127,13 @@ def test_phishtank_records_exact_url_scope_and_check_time(monkeypatch):
     assert result["checked_at"].endswith("+00:00")
 
 
-def test_phishtank_distinguishes_rate_limit_from_provider_failure(monkeypatch):
-    """HTTP 429 remains unavailable but carries a clear diagnostic reason."""
+def test_phishtank_recognizes_documented_509_rate_limit(monkeypatch):
+    """PhishTank documents HTTP 509 for rate limiting; it stays unavailable."""
     _mock_settings(monkeypatch)
 
     def rate_limited(*args, **kwargs):
         request = httpx.Request("POST", "https://checkurl.phishtank.com/checkurl/")
-        response = httpx.Response(429, request=request)
+        response = httpx.Response(509, request=request)
         raise httpx.HTTPStatusError("rate limited", request=request, response=response)
 
     monkeypatch.setattr(phishtank.httpx, "post", rate_limited)
