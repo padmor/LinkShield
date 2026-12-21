@@ -33,6 +33,9 @@ class PhishingDetectionResponse(BaseModel):
     threat_intelligence_status: Literal["match", "no_match", "unavailable"] = "unavailable"
     domain_registration_status: Literal["available", "unavailable"] = "unavailable"
     static_page_inspection_status: Literal["available", "unavailable"] = "unavailable"
+    # Keep the internal reason separate from the safe explanation shown to users.
+    static_page_inspection_reason: str | None = None
+    static_page_inspection_message: str | None = None
     message: str = (
         "Phishing indicator inspection completed. Automated findings are "
         "informational and cannot guarantee that a website is safe."
