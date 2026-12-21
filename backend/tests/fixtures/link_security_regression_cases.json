@@ -1,0 +1,74 @@
+[
+  {
+    "id": "official_google",
+    "host": "google.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_reference",
+    "evidence": "Listed official domain in the local brand registry.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "official_microsoft_subdomain",
+    "host": "login.microsoft.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "official_domain_reference",
+    "evidence": "Authorized subdomain boundary of microsoft.com.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "ordinary_domain",
+    "host": "example.com",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "reserved_test_domain",
+    "evidence": "Reserved example domain used for safe regression tests.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "microsoft_typo",
+    "host": "micros0ft.com",
+    "expected_brand_match": true,
+    "label": "synthetic_impersonation",
+    "source_kind": "synthetic_test_case",
+    "evidence": "Controlled typo substitution used to test impersonation detection; not a claim about a live site.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "paypal_typo",
+    "host": "paypa1.com",
+    "expected_brand_match": true,
+    "label": "synthetic_impersonation",
+    "source_kind": "synthetic_test_case",
+    "evidence": "Controlled character substitution used to test impersonation detection; not a claim about a live site.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "misplaced_official_domain",
+    "host": "paypal.com.fake-site.net",
+    "expected_brand_match": true,
+    "label": "synthetic_impersonation",
+    "source_kind": "synthetic_test_case",
+    "evidence": "Official domain appears before an attacker-controlled suffix in a synthetic hostname.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "brand_in_untrusted_subdomain",
+    "host": "paypal.login.example.net",
+    "expected_brand_match": true,
+    "label": "synthetic_impersonation",
+    "source_kind": "synthetic_test_case",
+    "evidence": "Protected brand name appears in a misleading hostname on an unrelated base domain.",
+    "reviewed_at": "2026-12-21"
+  },
+  {
+    "id": "unrelated_domain",
+    "host": "weather.example.net",
+    "expected_brand_match": false,
+    "label": "legitimate",
+    "source_kind": "synthetic_control",
+    "evidence": "Unrelated hostname without a protected brand claim.",
+    "reviewed_at": "2026-12-21"
+  }
+]
