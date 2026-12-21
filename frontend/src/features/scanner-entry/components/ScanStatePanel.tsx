@@ -52,8 +52,8 @@ const panelContent = {
 function getRiskContent(riskLevel: ScanStatePanelProps["riskLevel"]) {
   if (riskLevel === "critical") {
     return {
-      title: "Critical risk",
-      message: "A verified threat or multiple strong independent indicators were found.",
+      title: "Dangerous",
+      message: "A verified threat or several strong warning signs were found. Do not enter personal information or make payments on this website.",
       icon: ShieldX,
       tone: "red" as const,
     };
