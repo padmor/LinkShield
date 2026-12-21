@@ -33,7 +33,11 @@ _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
 class SafeFetchError(Exception):
-    """Raised when a page cannot be fetched without violating a safety rule."""
+    """Raised when a page cannot be fetched, with a safe internal reason code."""
+
+    def __init__(self, message: str, *, reason: str = "fetch_failed") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -70,12 +74,16 @@ def _resolve_public_addresses(hostname: str) -> list[str]:
 
     if literal is not None:
         if not literal.is_global:
-            raise SafeFetchError("The destination IP address is not public.")
+            raise SafeFetchError(
+                "The destination IP address is not public.",
+                reason="unsafe_destination",
+            )
         return [literal.compressed]
 
     resolver = dns.resolver.Resolver(configure=True)
     resolver.timeout = _DNS_TIMEOUT_SECONDS
     addresses: list[str] = []
+    lookup_failed = False
 
     # Query both address families explicitly; do not let a later socket call
     # perform a second hostname lookup that could return a different address.
@@ -94,20 +102,30 @@ def _resolve_public_addresses(hostname: str) -> list[str]:
             dns.exception.Timeout,
             dns.exception.DNSException,
         ):
+            lookup_failed = True
             continue
 
         for record in list(answer)[:_MAX_DNS_ADDRESSES]:
             address = str(record)
             if not _is_public_address(address):
                 raise SafeFetchError(
-                    "The destination resolves to a private or non-public IP address."
+                    "The destination resolves to a private or non-public IP address.",
+                    reason="unsafe_destination",
                 )
             addresses.append(ipaddress.ip_address(address).compressed)
 
     # Do not fetch when DNS gave no usable public destination.
     unique_addresses = list(dict.fromkeys(addresses))
     if not unique_addresses:
-        raise SafeFetchError("The destination has no public DNS address.")
+        if lookup_failed:
+            raise SafeFetchError(
+                "The destination could not be found through public DNS.",
+                reason="dns_lookup_failed",
+            )
+        raise SafeFetchError(
+            "The destination has no public DNS address.",
+            reason="dns_no_public_address",
+        )
     return unique_addresses
 
 
@@ -162,9 +180,12 @@ def _validated_target(url: str) -> tuple[str, str, int, str]:
         normalized = normalize_submitted_url(url)
         parsed = urlsplit(str(normalized["normalized_url"]))
     except HTTPException as exc:
-        raise SafeFetchError("The URL is invalid or not safe to fetch.") from exc
+        raise SafeFetchError(
+            "The URL is invalid or not safe to fetch.",
+            reason="invalid_url",
+        ) from exc
     except (TypeError, ValueError) as exc:
-        raise SafeFetchError("The URL is malformed.") from exc
+        raise SafeFetchError("The URL is malformed.", reason="invalid_url") from exc
 
     scheme = str(normalized["scheme"])
     hostname = str(normalized["hostname"])
@@ -172,7 +193,10 @@ def _validated_target(url: str) -> tuple[str, str, int, str]:
 
     # Restrict the fetcher to standard web ports; this is not a port scanner.
     if (scheme, port) not in {("http", 80), ("https", 443)}:
-        raise SafeFetchError("Only standard HTTP and HTTPS ports are supported.")
+        raise SafeFetchError(
+            "Only standard HTTP and HTTPS ports are supported.",
+            reason="unsupported_port",
+        )
 
     # Fragments are browser-only and must never be sent in an HTTP request.
     request_target = urlunsplit(("", "", parsed.path or "/", parsed.query, ""))
@@ -184,6 +208,7 @@ def _request_once(url: str) -> tuple[int, str, str | None, bytes]:
     scheme, hostname, port, request_target = _validated_target(url)
     addresses = _resolve_public_addresses(hostname)
     last_error: Exception | None = None
+    last_error_reason = "connection_failed"
 
     # Every address has already passed the public-IP algorithm. The actual
     # connection is pinned to each address in turn; no hostname DNS lookup occurs.
@@ -213,34 +238,64 @@ def _request_once(url: str) -> tuple[int, str, str | None, bytes]:
 
             # Do not decompress attacker-controlled bodies or process other formats.
             if content_encoding not in {"", "identity"}:
-                raise SafeFetchError("Compressed responses are not supported.")
+                raise SafeFetchError(
+                    "Compressed responses are not supported.",
+                    reason="unsupported_response",
+                )
 
             if response.status not in _REDIRECT_STATUSES:
+                if response.status in {401, 403, 429}:
+                    raise SafeFetchError(
+                        "The website did not allow the scanner to view the page.",
+                        reason="access_blocked",
+                    )
                 if content_type not in _ALLOWED_CONTENT_TYPES:
-                    raise SafeFetchError("The destination did not return an HTML page.")
+                    raise SafeFetchError(
+                        "The destination did not return an HTML page.",
+                        reason="unsupported_content",
+                    )
 
                 declared_length = response.getheader("Content-Length")
                 if declared_length:
                     try:
                         if int(declared_length) > _MAX_RESPONSE_BYTES:
-                            raise SafeFetchError("The HTML response exceeds the size limit.")
+                            raise SafeFetchError(
+                                "The HTML response exceeds the size limit.",
+                                reason="response_too_large",
+                            )
                     except ValueError as exc:
-                        raise SafeFetchError("The server returned an invalid content length.") from exc
+                        raise SafeFetchError(
+                            "The server returned an invalid content length.",
+                            reason="invalid_response",
+                        ) from exc
 
                 body = response.read(_MAX_RESPONSE_BYTES + 1)
                 if len(body) > _MAX_RESPONSE_BYTES:
-                    raise SafeFetchError("The HTML response exceeds the size limit.")
+                    raise SafeFetchError(
+                        "The HTML response exceeds the size limit.",
+                        reason="response_too_large",
+                    )
                 return response.status, content_type, location, body
 
             return response.status, content_type, location, b""
         except SafeFetchError:
             raise
-        except (OSError, ssl.SSLError, http.client.HTTPException, TimeoutError) as exc:
+        except (TimeoutError, socket.timeout) as exc:
             last_error = exc
+            last_error_reason = "connection_timeout"
+        except ssl.SSLError as exc:
+            last_error = exc
+            last_error_reason = "tls_error"
+        except (OSError, http.client.HTTPException) as exc:
+            last_error = exc
+            last_error_reason = "connection_failed"
         finally:
             connection.close()
 
-    raise SafeFetchError("The website could not be fetched safely.") from last_error
+    raise SafeFetchError(
+        "The website could not be fetched safely.",
+        reason=last_error_reason,
+    ) from last_error
 
 
 def fetch_public_html(raw_url: str) -> FetchResult:
@@ -271,9 +326,15 @@ def fetch_public_html(raw_url: str) -> FetchResult:
             )
 
         if not location:
-            raise SafeFetchError("The website returned a redirect without a destination.")
+            raise SafeFetchError(
+                "The website returned a redirect without a destination.",
+                reason="redirect_restricted",
+            )
         if redirect_count >= _MAX_REDIRECTS:
-            raise SafeFetchError("The website exceeded the redirect limit.")
+            raise SafeFetchError(
+                "The website exceeded the redirect limit.",
+                reason="redirect_restricted",
+            )
 
         # Resolve relative redirects, then run the full URL validation again
         # before the next request can perform DNS resolution or open a socket.
@@ -281,13 +342,22 @@ def fetch_public_html(raw_url: str) -> FetchResult:
         try:
             next_url = str(normalize_submitted_url(next_url)["normalized_url"])
         except HTTPException as exc:
-            raise SafeFetchError("The redirect destination is not safe.") from exc
+            raise SafeFetchError(
+                "The redirect destination is not safe.",
+                reason="redirect_restricted",
+            ) from exc
         _validated_target(next_url)
 
         if next_url in visited:
-            raise SafeFetchError("The website entered a redirect loop.")
+            raise SafeFetchError(
+                "The website entered a redirect loop.",
+                reason="redirect_restricted",
+            )
         visited.add(next_url)
         redirect_chain.append(next_url)
         current_url = next_url
 
-    raise SafeFetchError("The website exceeded the redirect limit.")
+    raise SafeFetchError(
+        "The website exceeded the redirect limit.",
+        reason="redirect_restricted",
+    )
