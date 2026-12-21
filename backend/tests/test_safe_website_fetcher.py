@@ -1,5 +1,6 @@
 """Deterministic security tests for the safe website fetcher."""
 
+import gzip
 import pytest
 import ssl
 
@@ -233,3 +234,38 @@ def test_tls_failure_has_a_specific_reason(monkeypatch):
         fetcher._request_once("https://example.com/")
 
     assert error.value.reason == "tls_error"
+
+
+
+def test_gzip_response_is_decoded_within_the_size_limit():
+    """A supported compressed HTML response is decoded before page inspection."""
+    original = b"<html><title>Example</title></html>"
+    compressed = gzip.compress(original)
+
+    assert fetcher._decode_response_body(compressed, "gzip") == original
+
+
+def test_gzip_decompression_is_stopped_when_decoded_page_is_too_large():
+    """A small compressed body cannot expand beyond the HTML inspection limit."""
+    compressed = gzip.compress(b"x" * (fetcher._MAX_DECOMPRESSED_BYTES + 1))
+
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._decode_response_body(compressed, "gzip")
+
+    assert error.value.reason == "response_too_large"
+
+
+def test_invalid_gzip_response_has_a_safe_failure_reason():
+    """Malformed compressed data is reported as unreadable page content."""
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._decode_response_body(b"not a gzip stream", "gzip")
+
+    assert error.value.reason == "invalid_response"
+
+
+def test_unsupported_content_encoding_is_rejected():
+    """Only the explicitly supported compression format is accepted."""
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._decode_response_body(b"body", "br")
+
+    assert error.value.reason == "unsupported_response"

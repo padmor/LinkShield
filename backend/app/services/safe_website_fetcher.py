@@ -12,6 +12,7 @@ import http.client
 import ipaddress
 import socket
 import ssl
+import zlib
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import dns.exception
@@ -29,6 +30,7 @@ _MAX_DNS_ADDRESSES = 20
 _MAX_REDIRECTS = 3
 _MAX_RESPONSE_BYTES = 262_144
 _ALLOWED_CONTENT_TYPES = {"text/html", "application/xhtml+xml"}
+_MAX_DECOMPRESSED_BYTES = _MAX_RESPONSE_BYTES
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
@@ -50,6 +52,52 @@ class FetchResult:
     content_type: str
     html: str
     redirect_chain: tuple[str, ...]
+
+
+def _decode_response_body(body: bytes, content_encoding: str) -> bytes:
+    """Decode supported page content without allowing decompression to exceed the cap."""
+    encoding = (content_encoding or "identity").strip().lower()
+    if encoding in {"", "identity"}:
+        decoded = body
+    elif encoding == "gzip":
+        # Limit decompressed output as it is produced, not after allocating it all.
+        try:
+            decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            decoded = decompressor.decompress(body, _MAX_DECOMPRESSED_BYTES + 1)
+            if len(decoded) > _MAX_DECOMPRESSED_BYTES or decompressor.unconsumed_tail:
+                raise SafeFetchError(
+                    "The decoded HTML response exceeds the size limit.",
+                    reason="response_too_large",
+                )
+            remaining = _MAX_DECOMPRESSED_BYTES + 1 - len(decoded)
+            decoded += decompressor.flush(remaining)
+            if len(decoded) > _MAX_DECOMPRESSED_BYTES:
+                raise SafeFetchError(
+                    "The decoded HTML response exceeds the size limit.",
+                    reason="response_too_large",
+                )
+            if not decompressor.eof or decompressor.unused_data:
+                raise SafeFetchError(
+                    "The compressed response is incomplete or invalid.",
+                    reason="invalid_response",
+                )
+        except zlib.error as exc:
+            raise SafeFetchError(
+                "The compressed response could not be read.",
+                reason="invalid_response",
+            ) from exc
+    else:
+        raise SafeFetchError(
+            "The website uses an unsupported content encoding.",
+            reason="unsupported_response",
+        )
+
+    if len(decoded) > _MAX_DECOMPRESSED_BYTES:
+        raise SafeFetchError(
+            "The decoded HTML response exceeds the size limit.",
+            reason="response_too_large",
+        )
+    return decoded
 
 
 def _is_public_address(value: str) -> bool:
@@ -226,7 +274,7 @@ def _request_once(url: str) -> tuple[int, str, str | None, bytes]:
                 headers={
                     "User-Agent": "LinkShield-SafeFetcher/1.0",
                     "Accept": "text/html,application/xhtml+xml",
-                    "Accept-Encoding": "identity",
+                    "Accept-Encoding": "gzip, identity",
                     "Connection": "close",
                 },
             )
@@ -235,13 +283,6 @@ def _request_once(url: str) -> tuple[int, str, str | None, bytes]:
             content_type = raw_content_type.split(";", 1)[0].strip().lower()
             location = response.getheader("Location")
             content_encoding = response.getheader("Content-Encoding", "identity").lower()
-
-            # Do not decompress attacker-controlled bodies or process other formats.
-            if content_encoding not in {"", "identity"}:
-                raise SafeFetchError(
-                    "Compressed responses are not supported.",
-                    reason="unsupported_response",
-                )
 
             if response.status not in _REDIRECT_STATUSES:
                 if response.status in {401, 403, 429}:
@@ -275,6 +316,7 @@ def _request_once(url: str) -> tuple[int, str, str | None, bytes]:
                         "The HTML response exceeds the size limit.",
                         reason="response_too_large",
                     )
+                body = _decode_response_body(body, content_encoding)
                 return response.status, content_type, location, body
 
             return response.status, content_type, location, b""
