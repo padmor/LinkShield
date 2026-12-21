@@ -118,3 +118,38 @@ def test_fetch_failure_is_unavailable_not_a_phishing_finding(monkeypatch):
 
     assert result.status == "unavailable"
     assert result.findings == ()
+
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected_message"),
+    [
+        ("dns_lookup_failed", "LinkShield could not find the website."),
+        ("connection_timeout", "The website did not respond in time."),
+        ("tls_error", "LinkShield could not verify the website's secure connection."),
+        ("unsupported_content", "The website did not provide a page format LinkShield can check."),
+        ("access_blocked", "The website did not allow LinkShield to view its page."),
+        ("redirect_restricted", "The website redirected in a way LinkShield could not safely follow."),
+        ("response_too_large", "The website page was too large for LinkShield to check safely."),
+        ("scanner_error", "LinkShield could not complete this page check because of an internal problem."),
+    ],
+)
+def test_unavailable_page_keeps_reason_and_plain_language_message(
+    monkeypatch, reason, expected_message
+):
+    """Different failures receive clear messages and never become threat findings."""
+    monkeypatch.setattr(
+        service,
+        "fetch_public_html",
+        lambda url: (_ for _ in ()).throw(
+            service.SafeFetchError("internal detail must not be shown", reason=reason)
+        ),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    assert result.status == "unavailable"
+    assert result.unavailable_reason == reason
+    assert result.unavailable_message == expected_message
+    assert result.findings == ()
+    assert "internal detail" not in result.unavailable_message
