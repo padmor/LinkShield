@@ -27,6 +27,14 @@ _BANKING_TERMS = (
     "account number", "bank account", "routing number", "sort code",
     "iban", "swift code",
 )
+_IDENTITY_TERMS = (
+    "passport number", "passport", "national id", "national identification",
+    "ghana card", "social security number", "ssn", "identity number",
+)
+_PERSONAL_INFORMATION_TERMS = (
+    "date of birth", "birth date", "phone number", "mobile number",
+    "home address", "residential address", "postal address",
+)
 _OTP_TERMS = (
     "one-time code", "one time code", "verification code", "security code",
     "authentication code", "otp", "2fa code",
@@ -127,6 +135,10 @@ def _classify_field(
         return "payment_card"
     if any(term in compact for term in _BANKING_TERMS):
         return "banking"
+    if any(term in compact for term in _IDENTITY_TERMS):
+        return "identity"
+    if any(term in compact for term in _PERSONAL_INFORMATION_TERMS):
+        return "personal_information"
     if any(term in compact for term in _OTP_TERMS):
         return "one_time_code"
     if any(term in compact for term in _USERNAME_TERMS) or autocomplete == "username":
@@ -325,7 +337,7 @@ def inspect_form_credentials(html: str, page_url: str) -> FormCredentialInspecti
 
         categories = {item.category for item in fields}
         indicators: list[str] = []
-        if categories.intersection({"password", "email", "username", "one_time_code", "payment_card", "banking"}):
+        if categories.intersection({"password", "email", "username", "one_time_code", "payment_card", "banking", "identity", "personal_information"}):
             if is_external:
                 indicators.append("sensitive_fields_sent_to_external_domain")
             if is_insecure:

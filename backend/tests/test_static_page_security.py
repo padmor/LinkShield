@@ -155,3 +155,28 @@ def test_unavailable_page_keeps_reason_and_plain_language_message(
     assert result.unavailable_message == expected_message
     assert result.findings == ()
     assert "internal detail" not in result.unavailable_message
+
+
+def test_external_identity_form_is_reported_as_sensitive_collection(monkeypatch):
+    """An unrelated destination receiving identity details is a warning."""
+    html = """
+    <form action="https://collector.example/submit" method="post">
+      <label for="passport">Passport number</label>
+      <input id="passport" name="passport_number">
+    </form>
+    """
+    from types import SimpleNamespace
+    from app.services import static_page_security as service
+
+    monkeypatch.setattr(
+        service, "fetch_public_html",
+        lambda url: SimpleNamespace(html=html, final_url="https://example.com/"),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    assert any(
+        item["category"] == "credential_form"
+        and "different domain" in item["description"]
+        for item in result.findings
+    )

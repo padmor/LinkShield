@@ -294,3 +294,24 @@ def test_submit_input_label_is_generic_and_its_value_is_not_retained():
     assert result.forms[0].submit_text == "Submit"
     assert result.forms[0].fields == ()
     assert "Sensitive marker text" not in repr(result)
+
+
+def test_classifies_identity_document_and_personal_information_fields():
+    """Identity and contact details are recognized without reading field values."""
+    html = """
+    <form action="/verify" method="post">
+      <label for="id-number">National ID number</label>
+      <input id="id-number" name="national_id">
+      <label for="birth">Date of birth</label>
+      <input id="birth" name="birth_date">
+      <label for="phone">Phone number</label>
+      <input id="phone" name="phone">
+    </form>
+    """
+
+    result = inspect_form_credentials(html, "https://example.com/")
+
+    categories = {field.category for field in result.forms[0].fields}
+    assert "identity" in categories
+    assert "personal_information" in categories
+    assert all(not hasattr(field, "value") for field in result.forms[0].fields)

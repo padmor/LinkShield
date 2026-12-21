@@ -202,7 +202,7 @@ def inspect_public_page(
     for form in forms.forms:
         categories = {field.category for field in form.fields}
         sensitive = categories.intersection({
-            "password", "email", "username", "one_time_code", "payment_card", "banking"
+            "password", "email", "username", "one_time_code", "payment_card", "banking", "identity", "personal_information"
         })
         if not sensitive:
             continue
@@ -210,7 +210,7 @@ def inspect_public_page(
         if form.is_external_action:
             findings.append(_finding(
                 "credential_form",
-                "high" if categories.intersection({"password", "payment_card", "banking"}) else "medium",
+                "high" if categories.intersection({"password", "payment_card", "banking", "identity"}) else "medium",
                 "A form requests sensitive information and sends it to a different domain.",
                 f"Sensitive field types: {', '.join(sorted(sensitive))}; form action host: {urlsplit(form.action_url).hostname or 'unknown'}.",
             ))
