@@ -93,7 +93,11 @@ def test_inconclusive_report_has_no_score() -> None:
 
 def test_report_preserves_threat_intelligence_source_details():
     """The final report retains provider, match scope, and retrieval time."""
-    result = _phishing_result([])
+    result = {
+        "url": "https://example.com/",
+        "status": "no_obvious_threat",
+        "findings": [],
+    }
     result.update({
         "threat_intelligence_source": "PhishTank",
         "threat_intelligence_match_scope": None,
