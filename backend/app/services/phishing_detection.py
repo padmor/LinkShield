@@ -358,16 +358,24 @@ def detect_phishing(url: str) -> dict[str, object]:
         item.get("category") == "domain_age" for item in findings
     )
     page_inspection_status = "unavailable"
+    page_inspection_message: str | None = None
+    page_inspection_reason: str | None = None
     try:
         page_inspection = inspect_public_page(
             normalized_url,
             corroborated_domain=has_page_corroboration,
         )
         page_inspection_status = page_inspection.status
+        page_inspection_message = getattr(page_inspection, "unavailable_message", None)
+        page_inspection_reason = getattr(page_inspection, "unavailable_reason", None)
         findings.extend(page_inspection.findings)
     except Exception:
         # Static page inspection is optional and must not crash a URL assessment.
         page_inspection_status = "unavailable"
+        page_inspection_reason = "scanner_error"
+        page_inspection_message = (
+            "LinkShield could not complete this page check because of an internal problem."
+        )
 
     # Deduplicate and prioritize evidence so severe findings are not truncated.
     findings = _prioritize_findings(findings)[:_MAX_REPORTED_FINDINGS]
@@ -407,6 +415,8 @@ def detect_phishing(url: str) -> dict[str, object]:
         "threat_intelligence_status": threat_status,
         "domain_registration_status": domain_registration_status,
         "static_page_inspection_status": page_inspection_status,
+        "static_page_inspection_reason": page_inspection_reason,
+        "static_page_inspection_message": page_inspection_message,
         "message": (
             "Phishing indicator inspection completed. Automated findings are "
             "informational and cannot guarantee that a website is safe."
