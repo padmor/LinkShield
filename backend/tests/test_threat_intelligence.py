@@ -102,3 +102,44 @@ def test_phishtank_provider_failure_is_unavailable(monkeypatch):
     monkeypatch.setattr(phishtank.httpx, "post", fail_request)
 
     assert phishtank.check_url("https://example.test/")["status"] == "unavailable"
+
+
+def test_phishtank_records_exact_url_scope_and_check_time(monkeypatch):
+    """A confirmed response records its match scope and UTC retrieval time."""
+    _mock_settings(monkeypatch)
+    monkeypatch.setattr(
+        phishtank.httpx,
+        "post",
+        lambda *args, **kwargs: _response({
+            "results": {
+                "in_database": True,
+                "verified": True,
+                "valid": True,
+                "phish_detail_page": "https://www.phishtank.com/phish_detail.php?id=1",
+            }
+        }),
+    )
+
+    result = phishtank.check_url("https://fake-example.test/login")
+
+    assert result["match_scope"] == "exact_url"
+    assert result["confidence"] == "high"
+    assert result["checked_at"].endswith("+00:00")
+
+
+def test_phishtank_distinguishes_rate_limit_from_provider_failure(monkeypatch):
+    """HTTP 429 remains unavailable but carries a clear diagnostic reason."""
+    _mock_settings(monkeypatch)
+
+    def rate_limited(*args, **kwargs):
+        request = httpx.Request("POST", "https://checkurl.phishtank.com/checkurl/")
+        response = httpx.Response(429, request=request)
+        raise httpx.HTTPStatusError("rate limited", request=request, response=response)
+
+    monkeypatch.setattr(phishtank.httpx, "post", rate_limited)
+
+    result = phishtank.check_url("https://example.test/")
+
+    assert result["status"] == "unavailable"
+    assert result["reason"] == "rate_limited"
+    assert result["checked_at"].endswith("+00:00")

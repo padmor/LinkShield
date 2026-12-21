@@ -229,7 +229,12 @@ def _inspect_threat_intelligence(result: dict[str, object]) -> list[dict[str, st
         return []
 
     detail_url = result.get("detail_url")
-    evidence = "Verified phishing report from PhishTank."
+    source = str(result.get("source") or "Threat intelligence provider")
+    match_scope = str(result.get("match_scope") or "reported URL")
+    checked_at = result.get("checked_at")
+    evidence = f"Verified phishing report from {source}; match scope: {match_scope}."
+    if isinstance(checked_at, str):
+        evidence = f"{evidence} Checked at: {checked_at}."
     if isinstance(detail_url, str):
         evidence = f"{evidence} Report: {detail_url}"
 
@@ -413,6 +418,10 @@ def detect_phishing(url: str) -> dict[str, object]:
         "url": normalized_url,
         "findings": findings,
         "threat_intelligence_status": threat_status,
+        "threat_intelligence_source": threat_result.get("source"),
+        "threat_intelligence_match_scope": threat_result.get("match_scope"),
+        "threat_intelligence_checked_at": threat_result.get("checked_at"),
+        "threat_intelligence_unavailable_reason": threat_result.get("reason"),
         "domain_registration_status": domain_registration_status,
         "static_page_inspection_status": page_inspection_status,
         "static_page_inspection_reason": page_inspection_reason,

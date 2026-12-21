@@ -39,6 +39,13 @@ class SecurityReportResponse(BaseModel):
         Literal["threat_intelligence", "domain_registration", "website_content"]
     ] = Field(default_factory=list)
 
+    threat_intelligence_source: str | None = None
+    threat_intelligence_match_scope: Literal["exact_url"] | None = None
+    threat_intelligence_checked_at: str | None = None
+    threat_intelligence_unavailable_reason: Literal[
+        "rate_limited", "provider_error", "provider_unavailable", "invalid_response"
+    ] | None = None
+
     confirmed_threats: int = Field(default=0, ge=0)
     suspicious_indicators: int = Field(default=0, ge=0)
     duplicate_findings_removed: int = Field(default=0, ge=0)

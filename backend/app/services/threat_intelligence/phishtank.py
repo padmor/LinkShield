@@ -4,6 +4,7 @@ PhishTank's API is a community reporting source, not a complete threat feed.
 A positive result is accepted only when the report is verified and online.
 """
 
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -42,6 +43,11 @@ def _safe_detail_url(value: object) -> str | None:
     return value
 
 
+def _checked_at() -> str:
+    """Return an explicit UTC timestamp for this provider response."""
+    return datetime.now(timezone.utc).isoformat()
+
+
 def check_url(url: str) -> dict[str, Any]:
     """Check one normalized URL and return a safe, provider-neutral result.
 
@@ -58,6 +64,7 @@ def check_url(url: str) -> dict[str, Any]:
     if app_key is not None and app_key.get_secret_value().strip():
         payload["app_key"] = app_key.get_secret_value().strip()
 
+    checked_at = _checked_at()
     try:
         # Send only the submitted URL to the threat-intelligence provider.
         response = httpx.post(
@@ -69,16 +76,26 @@ def check_url(url: str) -> dict[str, Any]:
         )
         response.raise_for_status()
         body = response.json()
+    except httpx.HTTPStatusError as exc:
+        # Preserve rate limiting as a distinct unavailable reason for diagnostics.
+        reason = "rate_limited" if exc.response.status_code == 429 else "provider_error"
+        return {
+            "status": "unavailable", "source": "PhishTank",
+            "reason": reason, "checked_at": checked_at,
+        }
     except (httpx.HTTPError, ValueError):
         # Provider outages and invalid responses must never crash the URL scan.
-        return {"status": "unavailable", "source": "PhishTank"}
+        return {
+            "status": "unavailable", "source": "PhishTank",
+            "reason": "provider_unavailable", "checked_at": checked_at,
+        }
 
     if not isinstance(body, dict):
-        return {"status": "unavailable", "source": "PhishTank"}
+        return {"status": "unavailable", "source": "PhishTank", "reason": "invalid_response", "checked_at": checked_at}
 
     results = body.get("results")
     if not isinstance(results, dict):
-        return {"status": "unavailable", "source": "PhishTank"}
+        return {"status": "unavailable", "source": "PhishTank", "reason": "invalid_response", "checked_at": checked_at}
 
     # Only verified, currently valid reports count as a confirmed match.
     is_confirmed = (
@@ -88,7 +105,7 @@ def check_url(url: str) -> dict[str, Any]:
     )
 
     if not is_confirmed:
-        return {"status": "no_match", "source": "PhishTank"}
+        return {"status": "no_match", "source": "PhishTank", "match_scope": None, "confidence": "high", "checked_at": checked_at}
 
     # PhishTank's JSON response names this field phish_detail_page.
     detail_url = _safe_detail_url(
@@ -98,6 +115,9 @@ def check_url(url: str) -> dict[str, Any]:
     return {
         "status": "match",
         "source": "PhishTank",
+        "match_scope": "exact_url",
+        "confidence": "high",
+        "checked_at": checked_at,
         "detail_url": detail_url,
         "verified": True,
         "valid": True,
