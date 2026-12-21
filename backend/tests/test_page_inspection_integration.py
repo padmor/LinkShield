@@ -147,6 +147,10 @@ def test_unavailable_page_inspection_does_not_erase_dns_or_tls_evidence(
     result = phishing.detect_phishing("https://example.com/")
 
     assert result["static_page_inspection_status"] == "unavailable"
+    assert result["static_page_inspection_reason"] == "fetch_failed"
+    assert result["static_page_inspection_message"] == (
+        "LinkShield could not check the website page."
+    )
     assert not any(
         item["category"] in {"credential_form", "page_identity", "script_obfuscation"}
         for item in result["findings"]
