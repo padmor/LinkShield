@@ -131,7 +131,7 @@ def test_external_credential_collection_finding_reaches_phishing_assessment(
     assert credential_findings
     assert credential_findings[0]["severity"] == "medium"
     assert result["status"] == "suspicious"
-    assert result["risk_level"] == "moderate"
+    assert result["risk_level"] == "medium"
 
 
 def test_unavailable_page_inspection_does_not_erase_dns_or_tls_evidence(
