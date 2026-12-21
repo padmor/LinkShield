@@ -232,8 +232,13 @@ def inspect_public_page(
 
     # A brand in the title or primary headings is meaningful only on an
     # unrelated registered domain; the curated registry limits false matches.
-    findings.extend(_brand_claim_findings(page.title, page.headings, hostname))
+    page_identity_findings = _brand_claim_findings(page.title, page.headings, hostname)
+    findings.extend(page_identity_findings)
     findings.extend(_scam_copy_findings(page.title, page.headings, page.visible_text))
+    page_claims_protected_brand = any(
+        item["category"] == "brand_impersonation"
+        for item in page_identity_findings
+    )
 
     for form in forms.forms:
         categories = {field.category for field in form.fields}
@@ -244,9 +249,11 @@ def inspect_public_page(
             continue
 
         if form.is_external_action:
+            # Third-party processors are common on legitimate sites. An
+            # external destination alone is a warning, not proof of phishing.
             findings.append(_finding(
                 "credential_form",
-                "high" if categories.intersection({"password", "payment_card", "banking", "identity"}) else "medium",
+                "medium",
                 "A form requests sensitive information and sends it to a different domain.",
                 f"Sensitive field types: {', '.join(sorted(sensitive))}; form action host: {urlsplit(form.action_url).hostname or 'unknown'}.",
             ))
@@ -264,12 +271,15 @@ def inspect_public_page(
                 "A form requests sensitive information using GET, which can expose submitted values in URLs.",
                 f"Sensitive field types: {', '.join(sorted(sensitive))}.",
             ))
-        if "password" in categories and corroborated_domain:
+        if (
+            categories.intersection({"password", "payment_card", "banking", "identity"})
+            and (corroborated_domain or page_claims_protected_brand)
+        ):
             findings.append(_finding(
                 "credential_form",
                 "high",
-                "A password form appears alongside other suspicious domain indicators.",
-                "Password field detected together with a brand impersonation or recent-domain signal.",
+                "A sensitive information form appears alongside evidence of a possible brand impersonation or suspicious domain.",
+                "Sensitive information fields were detected together with a protected brand claim or another suspicious domain signal.",
             ))
 
     # Inspect inline scripts only. No code is evaluated and external scripts

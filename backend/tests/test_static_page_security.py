@@ -32,7 +32,7 @@ def test_flags_sensitive_credentials_sent_to_an_external_domain(monkeypatch):
 
     assert result.status == "available"
     assert any(
-        item["category"] == "credential_form" and item["severity"] == "high"
+        item["category"] == "credential_form" and item["severity"] == "medium"
         for item in result.findings
     )
 
