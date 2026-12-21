@@ -9,7 +9,7 @@ from app.schemas.security_report import SecurityReportResponse
 from app.services.security_scoring import calculate_security_score, deduplicate_findings
 
 _OBSERVED_CATEGORIES = {
-    "dns", "https", "credential_form", "script_obfuscation", "page_identity",
+    "dns", "https", "credential_form", "script_obfuscation", "page_identity", "scam_behavior",
 }
 
 
