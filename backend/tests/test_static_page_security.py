@@ -217,3 +217,46 @@ def test_ordinary_urgency_copy_alone_is_not_flagged(monkeypatch):
 
     assert not any(item["category"] == "scam_behavior" for item in result.findings)
 
+
+def test_external_newsletter_email_form_is_not_flagged(monkeypatch):
+    """An ordinary email signup sent to a mailing provider is not phishing evidence."""
+    from types import SimpleNamespace
+
+    html = """
+    <form action="https://mail.example.net/subscribe" method="post">
+      <label>Email address <input type="email" name="email"></label>
+      <button type="submit">Subscribe</button>
+    </form>
+    """
+    monkeypatch.setattr(
+        service, "fetch_public_html",
+        lambda url: SimpleNamespace(html=html, final_url="https://example.com/"),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    assert not any(item["category"] == "credential_form" for item in result.findings)
+
+
+def test_external_payment_form_is_a_warning_without_brand_corroboration(monkeypatch):
+    """A third party payment processor alone is not treated as a confirmed scam."""
+    from types import SimpleNamespace
+
+    html = """
+    <form action="https://payments.example.net/checkout" method="post">
+      <label>Card number <input type="text" name="card_number"></label>
+    </form>
+    """
+    monkeypatch.setattr(
+        service, "fetch_public_html",
+        lambda url: SimpleNamespace(html=html, final_url="https://example.com/"),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    external_findings = [
+        item for item in result.findings
+        if item["category"] == "credential_form"
+    ]
+    assert external_findings
+    assert all(item["severity"] == "medium" for item in external_findings)

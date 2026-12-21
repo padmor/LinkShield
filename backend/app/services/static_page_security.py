@@ -248,7 +248,7 @@ def inspect_public_page(
         if not sensitive:
             continue
 
-        if form.is_external_action:
+        if form.is_external_action and sensitive.difference({"email", "username"}):
             # Third-party processors are common on legitimate sites. An
             # external destination alone is a warning, not proof of phishing.
             findings.append(_finding(
