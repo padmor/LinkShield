@@ -1,5 +1,7 @@
 """Focused tests for static page security signal integration."""
 
+import pytest
+
 from app.services import static_page_security as service
 
 
