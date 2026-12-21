@@ -172,13 +172,13 @@ def _brand_claim_findings(title: str, headings: tuple[str, ...], hostname: str) 
 
 
 _URGENCY_PATTERNS = (
-    re.compile(r"\\b(act now|immediately|urgent|expires today|within 24 hours)\\b", re.IGNORECASE),
+    re.compile(r"\b(act now|immediately|urgent|expires today|within 24 hours)\b", re.IGNORECASE),
 )
 _DECEPTIVE_ACTION_PATTERNS = (
-    re.compile(r"\\b(account suspended|verify your account|confirm your password|payment required|pay now|account will be closed)\\b", re.IGNORECASE),
+    re.compile(r"\b(account suspended|verify your account|confirm your password|payment required|pay now|account will be closed)\b", re.IGNORECASE),
 )
 _HIGH_PRESSURE_PAYMENT_PATTERNS = (
-    re.compile(r"\\b(gift card|wire transfer|bitcoin|cryptocurrency|crypto wallet)\\b", re.IGNORECASE),
+    re.compile(r"\b(gift card|wire transfer|bitcoin|cryptocurrency|crypto wallet)\b", re.IGNORECASE),
 )
 
 
