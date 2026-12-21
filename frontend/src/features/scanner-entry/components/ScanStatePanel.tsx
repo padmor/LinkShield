@@ -145,7 +145,14 @@ export function ScanStatePanel({
     ? panelContent[state as keyof typeof panelContent]
     : state === "inconclusive"
       ? panelContent.inconclusive
-      : getRiskContent(riskLevel);
+      : state === "warning" && riskLevel === "low"
+        ? {
+            title: "Minor warning signs",
+            message: "A small number of low risk indicators were found. This does not confirm that the website is malicious.",
+            icon: AlertTriangle,
+            tone: "amber" as const,
+          }
+        : getRiskContent(riskLevel);
   // Missing required evidence must not be presented as a complete safety assessment.
   const content = state === "safe" && requiredChecksIncomplete
     ? {

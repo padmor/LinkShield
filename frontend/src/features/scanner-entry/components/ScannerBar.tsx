@@ -53,7 +53,7 @@ export function ScannerBar() {
 
     if (report.status === "inconclusive" || report.risk_score === null) return "inconclusive";
     if (report.risk_level === "critical" || report.risk_level === "high") return "dangerous";
-    if (report.risk_level === "moderate") return "warning";
+    if (report.risk_level === "moderate" || report.status === "suspicious") return "warning";
     return "safe";
   };
 
