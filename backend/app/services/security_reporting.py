@@ -49,7 +49,7 @@ def build_security_report(
                 # Invalid evidence is excluded from the score and visible report.
                 continue
 
-    unique_dicts, _ = deduplicate_findings(
+    unique_dicts, duplicate_count = deduplicate_findings(
         [finding.model_dump() for finding in valid_findings]
     )
     unique_findings = [
@@ -87,7 +87,7 @@ def build_security_report(
         unavailable_checks=scoring["unavailable_checks"],
         confirmed_threats=scoring["confirmed_threats"],
         suspicious_indicators=scoring["suspicious_indicators"],
-        duplicate_findings_removed=scoring["duplicate_findings_removed"],
+        duplicate_findings_removed=duplicate_count,
         evidence_breakdown=scoring["evidence_breakdown"],
         findings=unique_findings,
         severity_counts=severity_counts,
