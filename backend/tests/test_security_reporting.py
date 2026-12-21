@@ -89,3 +89,19 @@ def test_inconclusive_report_has_no_score() -> None:
     assert report.risk_score is None
     assert report.assessment == "inconclusive"
     assert report.inspection_coverage == "limited"
+
+
+def test_report_preserves_threat_intelligence_source_details():
+    """The final report retains provider, match scope, and retrieval time."""
+    result = _phishing_result([])
+    result.update({
+        "threat_intelligence_source": "PhishTank",
+        "threat_intelligence_match_scope": None,
+        "threat_intelligence_checked_at": "2026-12-21T12:00:00+00:00",
+        "threat_intelligence_unavailable_reason": None,
+    })
+
+    report = build_security_report(result)
+
+    assert report.threat_intelligence_source == "PhishTank"
+    assert report.threat_intelligence_checked_at == "2026-12-21T12:00:00+00:00"
