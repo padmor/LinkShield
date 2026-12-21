@@ -1,6 +1,7 @@
 """Deterministic security tests for the safe website fetcher."""
 
 import pytest
+import ssl
 
 from app.services import safe_website_fetcher as fetcher
 
@@ -166,3 +167,69 @@ def test_connection_and_read_timeouts_are_finite():
     """Network operations always use explicit finite timeout values."""
     assert fetcher._CONNECT_TIMEOUT_SECONDS > 0
     assert fetcher._READ_TIMEOUT_SECONDS > 0
+
+
+
+def test_dns_lookup_failure_has_a_specific_reason(monkeypatch):
+    """A failed public DNS lookup is distinguishable from other fetch failures."""
+    class FakeResolver:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        timeout = 0
+
+        def resolve(self, hostname, record_type, **kwargs):
+            raise fetcher.dns.resolver.NXDOMAIN
+
+    monkeypatch.setattr(fetcher.dns.resolver, "Resolver", FakeResolver)
+
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._resolve_public_addresses("missing.example")
+
+    assert error.value.reason == "dns_lookup_failed"
+
+
+def test_connection_timeout_has_a_specific_reason(monkeypatch):
+    """A slow website is reported as a timeout, not as a dangerous website."""
+    class FakeConnection:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, *args, **kwargs):
+            raise TimeoutError("private timeout detail")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        fetcher, "_resolve_public_addresses", lambda hostname: ["93.184.216.34"]
+    )
+    monkeypatch.setattr(fetcher, "_PinnedHTTPSConnection", FakeConnection)
+
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._request_once("https://example.com/")
+
+    assert error.value.reason == "connection_timeout"
+
+
+def test_tls_failure_has_a_specific_reason(monkeypatch):
+    """A secure connection failure is kept separate from an ordinary timeout."""
+    class FakeConnection:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, *args, **kwargs):
+            raise ssl.SSLError("private certificate detail")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        fetcher, "_resolve_public_addresses", lambda hostname: ["93.184.216.34"]
+    )
+    monkeypatch.setattr(fetcher, "_PinnedHTTPSConnection", FakeConnection)
+
+    with pytest.raises(fetcher.SafeFetchError) as error:
+        fetcher._request_once("https://example.com/")
+
+    assert error.value.reason == "tls_error"
