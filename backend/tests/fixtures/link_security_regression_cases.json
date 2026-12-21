@@ -307,7 +307,7 @@
   },
   {
     "id": "official_stanbic_ghana",
-    "host": "stanbicbank.com",
+    "host": "stanbicbank.com.gh",
     "expected_brand_match": false,
     "label": "legitimate",
     "source_kind": "official_domain_registry_reference",
@@ -347,7 +347,7 @@
     "expected_brand_match": false,
     "label": "legitimate",
     "source_kind": "official_domain_registry_reference",
-    "evidence": "Listed as an official organisation domain in LinkShield's reviewed brand registry. This case tests hostname matching only, not the live site's safety.",
+    "evidence": "Official Stanbic Bank Ghana domain listed by the Bank of Ghana. This case tests hostname matching only, not the live site\u0027s safety.",
     "reviewed_at": "2026-12-21"
   }
 ]
