@@ -26,6 +26,7 @@ _CATEGORY_GROUPS = {
     "https": "infrastructure",
     "credential_form": "page_content",
     "script_obfuscation": "page_content",
+    "scam_behavior": "page_content",
     "url_pattern": "url_structure",
 }
 

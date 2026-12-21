@@ -11,7 +11,7 @@ class PhishingFinding(BaseModel):
     category: Literal[
         "url_pattern", "hostname", "domain_structure", "dns", "https",
         "threat_intelligence", "brand_impersonation", "domain_age",
-        "credential_form", "script_obfuscation", "page_identity",
+        "credential_form", "script_obfuscation", "page_identity", "scam_behavior",
     ]
     severity: Literal["low", "medium", "high"]
     description: str

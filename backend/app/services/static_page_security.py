@@ -170,6 +170,41 @@ def _brand_claim_findings(title: str, headings: tuple[str, ...], hostname: str) 
     return findings
 
 
+
+_URGENCY_PATTERNS = (
+    re.compile(r"\\b(act now|immediately|urgent|expires today|within 24 hours)\\b", re.IGNORECASE),
+)
+_DECEPTIVE_ACTION_PATTERNS = (
+    re.compile(r"\\b(account suspended|verify your account|confirm your password|payment required|pay now|account will be closed)\\b", re.IGNORECASE),
+)
+_HIGH_PRESSURE_PAYMENT_PATTERNS = (
+    re.compile(r"\\b(gift card|wire transfer|bitcoin|cryptocurrency|crypto wallet)\\b", re.IGNORECASE),
+)
+
+
+def _scam_copy_findings(title: str, headings: tuple[str, ...], visible_text: str) -> list[dict[str, str]]:
+    """Flag only combinations of pressure language and a deceptive action request."""
+    page_copy = " ".join((title, *headings, visible_text))[:20_000]
+    urgency = next((match.group(0) for pattern in _URGENCY_PATTERNS for match in pattern.finditer(page_copy)), None)
+    action = next((match.group(0) for pattern in _DECEPTIVE_ACTION_PATTERNS for match in pattern.finditer(page_copy)), None)
+    payment = next((match.group(0) for pattern in _HIGH_PRESSURE_PAYMENT_PATTERNS for match in pattern.finditer(page_copy)), None)
+
+    if not urgency or not (action or payment):
+        return []
+
+    evidence_parts = [f"Urgency wording: {urgency}"]
+    if action:
+        evidence_parts.append(f"Action request: {action}")
+    if payment:
+        evidence_parts.append(f"Payment wording: {payment}")
+    return [_finding(
+        "scam_behavior",
+        "medium",
+        "The page combines pressure language with a request that could lead visitors to share information or make a payment.",
+        "; ".join(evidence_parts),
+    )]
+
+
 def inspect_public_page(
     url: str,
     *,
@@ -198,6 +233,7 @@ def inspect_public_page(
     # A brand in the title or primary headings is meaningful only on an
     # unrelated registered domain; the curated registry limits false matches.
     findings.extend(_brand_claim_findings(page.title, page.headings, hostname))
+    findings.extend(_scam_copy_findings(page.title, page.headings, page.visible_text))
 
     for form in forms.forms:
         categories = {field.category for field in form.fields}

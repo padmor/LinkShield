@@ -180,3 +180,40 @@ def test_external_identity_form_is_reported_as_sensitive_collection(monkeypatch)
         and "different domain" in item["description"]
         for item in result.findings
     )
+
+def test_pressure_and_deceptive_action_copy_produces_supporting_finding(monkeypatch):
+    """Urgency alone is ignored; urgency plus an action request is recorded."""
+    from types import SimpleNamespace
+    from app.services import static_page_security as service
+
+    html = """
+    <html><head><title>Account notice</title></head>
+    <body><h1>Act now</h1>
+    <p>Your account will be closed unless you verify your account immediately.</p>
+    </body></html>
+    """
+    monkeypatch.setattr(
+        service, "fetch_public_html",
+        lambda url: SimpleNamespace(html=html, final_url="https://example.com/"),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    assert any(item["category"] == "scam_behavior" for item in result.findings)
+
+
+def test_ordinary_urgency_copy_alone_is_not_flagged(monkeypatch):
+    """A deadline phrase without a sensitive action does not create a warning."""
+    from types import SimpleNamespace
+    from app.services import static_page_security as service
+
+    html = "<p>Sale ends today. Browse our seasonal collection.</p>"
+    monkeypatch.setattr(
+        service, "fetch_public_html",
+        lambda url: SimpleNamespace(html=html, final_url="https://example.com/"),
+    )
+
+    result = service.inspect_public_page("https://example.com/")
+
+    assert not any(item["category"] == "scam_behavior" for item in result.findings)
+
