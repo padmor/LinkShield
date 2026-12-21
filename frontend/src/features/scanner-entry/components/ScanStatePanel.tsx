@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   AlertCircle, AlertTriangle, Check, Info, Link2, LoaderCircle,
   LockKeyhole, ShieldX,
@@ -81,16 +82,42 @@ function getRiskContent(riskLevel: ScanStatePanelProps["riskLevel"]) {
   };
 }
 
+const loadingMessages = [
+  "Checking whether the website can be reached",
+  "Checking whether the website looks genuine",
+  "Looking for signs of online scams",
+  "Checking for suspicious website activity",
+  "Reviewing the information available on the website",
+  "Preparing your security results",
+];
+
 export function ScanStatePanel({
   state, website, riskScore, riskLevel, scoreConfidence,
   errorMessage, inspectionNotice, inspectionCoverage,
 }: ScanStatePanelProps) {
+  const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
+
+  // Rotate plain language updates while the website scan is still running.
+  useEffect(() => {
+    if (state !== "loading") {
+      setLoadingMessageIndex(0);
+      return;
+    }
+
+    setLoadingMessageIndex(0);
+    const intervalId = window.setInterval(() => {
+      setLoadingMessageIndex((currentIndex) => (currentIndex + 1) % loadingMessages.length);
+    }, 3000);
+
+    return () => window.clearInterval(intervalId);
+  }, [state]);
+
   if (state === "loading") {
     return (
       <section aria-live="polite" aria-busy="true" className="flex min-h-[16.5rem] flex-col items-center justify-center rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-10 text-center">
         <LoaderCircle aria-hidden="true" className="h-14 w-14 animate-spin text-blue-600 motion-reduce:animate-none" strokeWidth={2.5} />
         <h2 className="mt-5 text-2xl font-semibold tracking-tight text-slate-950">Scanning Your Link...</h2>
-        <p className="mt-2 max-w-md text-sm text-slate-700 sm:text-base">Please wait while we validate the address and inspect its security indicators.</p>
+        <p className="mt-2 max-w-md text-sm text-slate-700 sm:text-base" aria-live="polite">{loadingMessages[loadingMessageIndex]}</p>
       </section>
     );
   }
